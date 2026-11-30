@@ -114,7 +114,7 @@ function adsTxtDe(g) {
   return [...pubs].map(p => 'google.com, ' + p + ', DIRECT, f08c47fec0942fa0').join('\n') + (pubs.size ? '\n' : '');
 }
 
-async function buscarArchivosR2(env, request, consulta, actualizar, desde, ultimos = 0) {
+async function buscarArchivosR2(env, request, consulta, actualizar, desde, ultimos = 0, todos = false, offset = 0) {
   if (!env.DATOS) throw new Error('El binding DATOS de R2 no está conectado a este Worker.');
   const ahora = Date.now();
   let indice = null;
@@ -161,6 +161,11 @@ async function buscarArchivosR2(env, request, consulta, actualizar, desde, ultim
   if (desde > 0) {      // archivos agregados desde esa hora (el panel manda el inicio del día), también los de dentro de carpetas
     const items = indice.items.filter(x => (x.subido || 0) >= desde).sort((a, b) => (b.subido || 0) - (a.subido || 0)).slice(0, R2_MAX_HOY).map(aItem);
     return { items, hoy: true, actualizado: indice.actualizado, parcial: !!indice.parcial };
+  }
+  if (todos) {
+    const total = indice.items.length, inicio = Math.max(0, Math.floor(Number(offset)) || 0);
+    const items = indice.items.slice(inicio, inicio + R2_AUDIO_MAX).map(aItem);
+    return { items, total, siguiente: inicio + items.length, actualizado: indice.actualizado, parcial: !!indice.parcial };
   }
   if (q.length < 2) throw new Error('Escribe al menos dos caracteres para buscar en R2.');
   const items = indice.items.filter(x => normalizarNombreR2(x.key).includes(q))
@@ -219,13 +224,13 @@ async function analizarAudioR2(env, key, size) {
   return {estado:probable?'probable':'riesgo',codec:unicos.map(x=>nombres[x]||x).join(', '),detalle:probable?'mp4a suele ser AAC y es el formato esperado; no se pudo confirmar el perfil AAC exacto.':'Codec distinto de AAC; puede fallar en la reproducción de la app o Android TV.'};
 }
 
-async function buscarAudioR2(env, request, consulta) {
-  // Siempre reconstruye el índice: el usuario pidió que la revisión lea el estado actual de R2.
-  const j=await buscarArchivosR2(env,request,consulta,true,0,0), items=j.items||[];
+async function buscarAudioR2(env, request, consulta, todos = false, offset = 0, actualizar = true) {
+  // El primer lote reconstruye el índice de R2; los siguientes usan ese índice mientras se recorre el bucket.
+  const j=await buscarArchivosR2(env,request,consulta,actualizar,0,0, todos, offset), items=j.items||[];
   const cola=items.slice(0,R2_AUDIO_MAX), revisados=new Array(cola.length); let cursor=0;
   const trabajador=async()=>{ while(cursor<cola.length){const i=cursor++,x=cola[i]; let audio; try{audio=await analizarAudioR2(env,x.key,x.size);}catch(e){audio={estado:'riesgo',codec:'No se pudo inspeccionar',detalle:e&&e.message||'Error al leer el archivo.'};} revisados[i]={...x,audio};} };
   await Promise.all(Array.from({length:Math.min(5,cola.length)},trabajador));
-  return { ...j, items: revisados, analizados: revisados.length, limite: items.length>R2_AUDIO_MAX };
+  return { ...j, items: revisados, analizados: revisados.length };
 }
 
 async function descargarArchivo(env, request) {
@@ -1821,7 +1826,7 @@ async function manejar({ request, env, params, waitUntil }) {
     }
 
     if (cuerpo.op === 'r2_audio') {
-      try { return json(await buscarAudioR2(env, request, cuerpo.q)); }
+      try { return json(await buscarAudioR2(env, request, cuerpo.q, cuerpo.todos === true, Math.max(0, Math.floor(Number(cuerpo.offset)) || 0), cuerpo.actualizar !== false)); }
       catch (e) { return json({ error: e && e.message ? e.message : 'No se pudieron inspeccionar los audios de R2.' }, 400); }
     }
 

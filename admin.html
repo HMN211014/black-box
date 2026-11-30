@@ -526,8 +526,8 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     </div>
     <p class="m" id="r2-m" hidden></p>
     <div id="r2-out"></div>
-    <div class="row" style="margin-top:14px"><button class="g" id="r2-audio-go" type="button">Buscar audios incompatibles</button></div>
-    <p class="s" style="margin-top:8px">Vuelve a leer el índice de R2 cada vez y revisa hasta 50 coincidencias. Los archivos con codec distinto de AAC o que no se puedan inspeccionar aparecerán como posibles problemas; mp4a se marcará como AAC probable.</p>
+    <div class="row" style="margin-top:14px"><button class="g" id="r2-audio-go" type="button">Analizar audio de R2</button></div>
+    <p class="s" style="margin-top:8px">Actualiza la lista de R2 cada vez y recorre sus archivos en grupos. Muestra los codecs distintos de AAC y los archivos que no se puedan inspeccionar; mp4a se marca como AAC probable.</p>
     <p class="m" id="r2-audio-m" hidden></p>
     <div id="r2-audio-out"></div>
   </div>
@@ -2360,13 +2360,25 @@ function r2AudioFila(x) {
   cp.onclick=()=>copiar(x.url,cp,'Copiar enlace'); fila.append(tx,cp); return fila;
 }
 $('r2-audio-go').onclick=()=>con($('r2-audio-go'),'r2-audio-m',async()=>{
-  const q=$('r2-q').value.trim(),out=$('r2-audio-out'); out.replaceChildren();
-  if(q.length<2) throw new Error('Escribe al menos dos caracteres en «Nombre del archivo» para revisar coincidencias.');
-  msg('r2-audio-m','Actualizando el índice de R2 y revisando pistas de audio…',true);
-  const j=await admin({op:'r2_audio',q});
-  const malos=(j.items||[]).filter(x=>!x.audio||x.audio.estado==='riesgo'); malos.forEach(x=>out.appendChild(r2AudioFila(x)));
-  const probables=(j.items||[]).filter(x=>x.audio&&x.audio.estado==='probable').length;
-  msg('r2-audio-m',(j.analizados?'Revisé '+j.analizados+' archivo(s): '+malos.length+' posibles problemas y '+probables+' con AAC probable.':'No encontré archivos con ese nombre.')+(j.limite?' Se alcanzó el límite de 50 coincidencias; acota la búsqueda para revisar las demás.':'')+(j.parcial?' El índice solo cubrió los primeros 20,000 objetos de R2.':''),!j.parcial);
+  const out=$('r2-audio-out'); out.replaceChildren();
+  let offset=0,total=0,analizados=0,malos=0,probables=0,parcial=false;
+  msg('r2-audio-m','Actualizando R2 y preparando el análisis…',true);
+  do {
+    const j=await admin({op:'r2_audio',todos:true,offset,actualizar:offset===0});
+    total=j.total||0; parcial=!!j.parcial;
+    const items=j.items||[];
+    for(const x of items){
+      analizados++;
+      if(x.audio&&x.audio.estado==='probable') probables++;
+      else { malos++; out.appendChild(r2AudioFila(x)); }
+    }
+    const siguiente=Number(j.siguiente)||offset;
+    msg('r2-audio-m','Revisados '+Math.min(siguiente,total)+' de '+total+' archivos… '+malos+' posibles problemas.',true);
+    if(!items.length) break;
+    offset=siguiente;
+  } while(offset<total);
+  msg('r2-audio-m',(analizados?'Revisión terminada: '+analizados+' archivo(s), '+malos+' posibles problemas y '+probables+' con AAC probable.':'No hay videos en el índice de R2.')+(parcial?' El índice cubre los primeros 20,000 objetos; hay más archivos en el bucket.':''),!parcial);
+  $('r2-audio-go').textContent='Volver a revisar audio de R2';
 });
 
 /* ---- últimos archivos agregados al bucket R2, de cualquier día (se consultan al pulsar el botón) ---- */
@@ -2410,6 +2422,7 @@ listaPlegable('d-lista', () => msg('d-m', '', true));
 listaPlegable('l-out', () => { lConsulta++; lElegido = null; $('l-out').hidden = true; $('l-copy-box').hidden = true; msg('l-m', '', true); });
 listaPlegable('r2-out', () => msg('r2-m', '', true));
 listaPlegable('r2-hoy-out', () => { msg('r2-hoy-m', '', true); $('r2-hoy-go').textContent = 'Ver últimos agregados'; });
+listaPlegable('r2-audio-out', () => { msg('r2-audio-m', '', true); $('r2-audio-go').textContent = 'Analizar audio de R2'; });
 listaPlegable('idb-list', null);
 
 /* ---- Banner principal: carrusel editable (orden, quitar, títulos recientes y agregar a mano) ---- */
