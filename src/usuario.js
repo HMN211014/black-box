@@ -53,7 +53,7 @@ const normalizarNombreR2 = x => String(x || '').normalize('NFD').replace(/[\u030
 const esVideoR2 = x => /\.(mp4|mkv|m3u8|webm|m4v|mov|avi|ts|mpd)$/i.test(String(x || ''));
 const R2_INDEX_KV = 'blackbox:r2-media-index:v2';        // v2: cada archivo guarda su fecha de subida
 const R2_MAX_HOY = 200;
-const R2_AUDIO_MAX = 50, R2_MOOV_MAX = 8 * 1024 * 1024;
+const R2_AUDIO_MAX = 4, R2_MOOV_MAX = 8 * 1024 * 1024;
 const BANNER_MAX = 12;
 
 /* Banner principal elegido desde el panel: lista ordenada de { tmdb, tipo, titulo, poster }. Vacía = el banner sigue siendo al azar. */
@@ -196,7 +196,8 @@ async function analizarAudioR2(env, key, size) {
     return out;
   };
   let moov = null, pos = 0, intentos = 0;
-  while (pos + 8 <= size && intentos++ < 128) {
+  // Cada llamada a R2 cuenta como subrequest del Worker. Limita la inspección para dejar margen a list/KV/assets.
+  while (pos + 8 <= size && intentos++ < 5) {
     const h = await rango(pos, 16); if (!h || h.length < 8) break;
     let n = u32(h,0), cab=8; const tipo=String.fromCharCode(h[4],h[5],h[6],h[7]);
     if (n===1) { if(h.length<16) break; n=u32(h,8)*4294967296+u32(h,12); cab=16; }
