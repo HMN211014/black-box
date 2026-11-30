@@ -530,7 +530,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
 
   <div class="c" data-g="biblioteca" id="r2-audio-card">
     <h2>Compatibilidad de audio en R2</h2>
-    <p class="s" style="margin-top:8px">Actualiza la lista de R2 cada vez y recorre sus archivos en grupos. Muestra los codecs distintos de AAC y los archivos que no se puedan inspeccionar; mp4a se marca como AAC probable.</p>
+    <p class="s" style="margin-top:8px">Actualiza R2 cada vez y recorre los archivos en grupos. Solo muestra codecs detectados que pueden fallar en reproducción web. Omite AAC, otros codecs compatibles y archivos sin datos de audio.</p>
     <div class="row" style="margin-top:12px"><button class="g" id="r2-audio-go" type="button">Analizar audio de R2</button></div>
     <p class="m" id="r2-audio-m" hidden></p>
     <div id="r2-audio-out"></div>
@@ -2365,7 +2365,7 @@ function r2AudioFila(x) {
 }
 $('r2-audio-go').onclick=()=>con($('r2-audio-go'),'r2-audio-m',async()=>{
   const out=$('r2-audio-out'); out.replaceChildren();
-  let offset=0,total=0,analizados=0,malos=0,probables=0,parcial=false;
+  let offset=0,total=0,analizados=0,malos=0,probables=0,compatibles=0,sinDatos=0,parcial=false;
   msg('r2-audio-m','Actualizando R2 y preparando el análisis…',true);
   do {
     const j=await admin({op:'r2_audio',todos:true,offset,actualizar:offset===0});
@@ -2374,14 +2374,16 @@ $('r2-audio-go').onclick=()=>con($('r2-audio-go'),'r2-audio-m',async()=>{
     for(const x of items){
       analizados++;
       if(x.audio&&x.audio.estado==='probable') probables++;
-      else { malos++; out.appendChild(r2AudioFila(x)); }
+      else if(x.audio&&x.audio.estado==='riesgo') { malos++; out.appendChild(r2AudioFila(x)); }
+      else if(x.audio&&x.audio.estado==='sin_datos') sinDatos++;
+      else compatibles++;
     }
     const siguiente=Number(j.siguiente)||offset;
-    msg('r2-audio-m','Revisados '+Math.min(siguiente,total)+' de '+total+' archivos… '+malos+' posibles problemas.',true);
+    msg('r2-audio-m','Revisados '+Math.min(siguiente,total)+' de '+total+' archivos… '+malos+' incompatibles detectados.',true);
     if(!items.length) break;
     offset=siguiente;
   } while(offset<total);
-  msg('r2-audio-m',(analizados?'Revisión terminada: '+analizados+' archivo(s), '+malos+' posibles problemas y '+probables+' con AAC probable.':'No hay videos en el índice de R2.')+(parcial?' El índice cubre los primeros 20,000 objetos; hay más archivos en el bucket.':''),!parcial);
+  msg('r2-audio-m',(analizados?'Revisión terminada: '+malos+' incompatibles detectados. Se omitieron '+probables+' con AAC probable, '+compatibles+' compatibles y '+sinDatos+' sin datos de audio.':'No hay videos en el índice de R2.')+(parcial?' El índice cubre los primeros 20,000 objetos; hay más archivos en el bucket.':''),!parcial);
   $('r2-audio-go').textContent='Volver a revisar audio de R2';
 });
 

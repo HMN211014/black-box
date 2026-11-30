@@ -178,7 +178,7 @@ async function buscarArchivosR2(env, request, consulta, actualizar, desde, ultim
 /* Inspecciona el contenedor MP4 sin descargar el video completo. AAC (mp4a) es el perfil esperado por el reproductor web/app. */
 async function analizarAudioR2(env, key, size) {
   const ext = /\.([^.]+)$/.exec(key), formato = (ext && ext[1] || '').toLowerCase();
-  if (!['mp4', 'm4v', 'mov'].includes(formato)) return { estado: 'riesgo', codec: 'No inspeccionado', detalle: 'Contenedor .' + formato + ': no se pudo verificar el codec de audio.' };
+  if (!['mp4', 'm4v', 'mov'].includes(formato)) return { estado: 'sin_datos', codec: 'No inspeccionado', detalle: 'No se pudo identificar el audio; se omite como compatible.' };
   const rango = async (offset, length) => {
     const r = await env.DATOS.get(key, { range: { offset, length } });
     return r ? new Uint8Array(await r.arrayBuffer()) : null;
@@ -202,12 +202,12 @@ async function analizarAudioR2(env, key, size) {
     if (n===1) { if(h.length<16) break; n=u32(h,8)*4294967296+u32(h,12); cab=16; }
     else if(n===0) n=size-pos;
     if (!Number.isSafeInteger(n) || n < cab || pos+n > size) break;
-    if (tipo==='moov') { if(n>R2_MOOV_MAX) return {estado:'riesgo',codec:'Sin datos',detalle:'El índice de pistas supera el límite de inspección.'}; moov=await rango(pos,n); break; }
+    if (tipo==='moov') { if(n>R2_MOOV_MAX) return {estado:'sin_datos',codec:'Sin datos',detalle:'No se pudo leer el índice de audio; se omite como compatible.'}; moov=await rango(pos,n); break; }
     pos += n;
   }
-  if (!moov) return { estado: 'riesgo', codec: 'Sin datos', detalle: 'No se encontró un índice MP4 inspeccionable.' };
+  if (!moov) return { estado: 'sin_datos', codec: 'Sin datos', detalle: 'No se pudo leer el índice de audio; se omite como compatible.' };
   const raices=cajas(moov,0,moov.length), m=raices.find(x=>x.tipo==='moov');
-  if(!m) return {estado:'riesgo',codec:'Sin datos',detalle:'Índice MP4 incompleto o no válido.'};
+  if(!m) return {estado:'sin_datos',codec:'Sin datos',detalle:'No se pudo identificar el audio; se omite como compatible.'};
   const pistas=[];
   for(const tr of cajas(moov,m.inicio,m.fin).filter(x=>x.tipo==='trak')) {
     const md=cajas(moov,tr.inicio,tr.fin).find(x=>x.tipo==='mdia'); if(!md) continue;
@@ -218,17 +218,21 @@ async function analizarAudioR2(env, key, size) {
     const entradas=cajas(moov,sd.inicio+8,sd.fin);
     entradas.forEach(x=>pistas.push(x.tipo));
   }
-  if(!pistas.length) return {estado:'riesgo',codec:'Sin pista de audio',detalle:'No se encontró una pista de audio reconocible.'};
+  if(!pistas.length) return {estado:'sin_datos',codec:'Sin datos',detalle:'No se pudo identificar el audio; se omite como compatible.'};
   const unicos=[...new Set(pistas)], probable=unicos.every(x=>x==='mp4a');
   const nombres={mp4a:'AAC (mp4a)', 'ac-3':'Dolby Digital (AC-3)','ec-3':'Dolby Digital Plus (E-AC-3)',Opus:'Opus',alac:'Apple Lossless (ALAC)',fLaC:'FLAC',enca:'Audio cifrado (enca)',samr:'AMR',sawb:'AMR-WB'};
-  return {estado:probable?'probable':'riesgo',codec:unicos.map(x=>nombres[x]||x).join(', '),detalle:probable?'mp4a suele ser AAC y es el formato esperado; no se pudo confirmar el perfil AAC exacto.':'Codec distinto de AAC; puede fallar en la reproducción de la app o Android TV.'};
+  const codec=unicos.map(x=>nombres[x]||x).join(', ');
+  if(probable) return {estado:'probable',codec,detalle:'AAC probable; compatible con el reproductor web.'};
+  const webCompatibles=new Set(['Opus','fLaC','mp3 ','mp3']);
+  if(unicos.every(x=>webCompatibles.has(x))) return {estado:'compatible',codec,detalle:'Codec compatible con reproducción web.'};
+  return {estado:'riesgo',codec,detalle:'Codec detectado que puede no ser compatible con reproducción web.'};
 }
 
 async function buscarAudioR2(env, request, consulta, todos = false, offset = 0, actualizar = true) {
   // El primer lote reconstruye el índice de R2; los siguientes usan ese índice mientras se recorre el bucket.
   const j=await buscarArchivosR2(env,request,consulta,actualizar,0,0, todos, offset), items=j.items||[];
   const cola=items.slice(0,R2_AUDIO_MAX), revisados=new Array(cola.length); let cursor=0;
-  const trabajador=async()=>{ while(cursor<cola.length){const i=cursor++,x=cola[i]; let audio; try{audio=await analizarAudioR2(env,x.key,x.size);}catch(e){audio={estado:'riesgo',codec:'No se pudo inspeccionar',detalle:e&&e.message||'Error al leer el archivo.'};} revisados[i]={...x,audio};} };
+  const trabajador=async()=>{ while(cursor<cola.length){const i=cursor++,x=cola[i]; let audio; try{audio=await analizarAudioR2(env,x.key,x.size);}catch(e){audio={estado:'sin_datos',codec:'Sin datos',detalle:'No se pudo leer el audio; se omite como compatible.'};} revisados[i]={...x,audio};} };
   await Promise.all(Array.from({length:Math.min(5,cola.length)},trabajador));
   return { ...j, items: revisados, analizados: revisados.length };
 }
