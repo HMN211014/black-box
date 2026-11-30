@@ -526,6 +526,10 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     </div>
     <p class="m" id="r2-m" hidden></p>
     <div id="r2-out"></div>
+    <div class="row" style="margin-top:14px"><button class="g" id="r2-audio-go" type="button">Buscar audios incompatibles</button></div>
+    <p class="s" style="margin-top:8px">Vuelve a leer el índice de R2 cada vez y revisa hasta 50 coincidencias. Los archivos con codec distinto de AAC o que no se puedan inspeccionar aparecerán como posibles problemas; mp4a se marcará como AAC probable.</p>
+    <p class="m" id="r2-audio-m" hidden></p>
+    <div id="r2-audio-out"></div>
   </div>
 
   <div class="c" data-g="biblioteca" id="r2-hoy-card">
@@ -2344,6 +2348,26 @@ async function r2Buscar(actualizar) {
 $('r2-go').onclick = () => r2Buscar(false);
 $('r2-refresh').onclick = () => r2Buscar(true);
 $('r2-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); r2Buscar(false); } });
+
+function r2AudioFila(x) {
+  const fila=document.createElement('div'); fila.className='it v';
+  const tx=document.createElement('div'); tx.className='tx';
+  const nombre=document.createElement('b'); nombre.textContent=x.nombre;
+  const detalle=document.createElement('small'); detalle.textContent=(x.key.includes('/')?x.key.slice(0,x.key.lastIndexOf('/'))+' · ':'')+(x.audio&&x.audio.codec||'Codec desconocido')+' · '+(x.audio&&x.audio.detalle||'Revisar manualmente'); detalle.style.wordBreak='break-all';
+  const tag=document.createElement('span'); tag.className='tag '+(x.audio&&x.audio.estado==='probable'?'p':'r'); tag.textContent=x.audio&&x.audio.estado==='probable'?'AAC · probable':'Revisar audio';
+  tx.append(nombre,tag,detalle);
+  const cp=document.createElement('button'); cp.type='button'; cp.className='g'; cp.textContent='Copiar enlace'; cp.style.cssText='height:40px;font-size:14px';
+  cp.onclick=()=>copiar(x.url,cp,'Copiar enlace'); fila.append(tx,cp); return fila;
+}
+$('r2-audio-go').onclick=()=>con($('r2-audio-go'),'r2-audio-m',async()=>{
+  const q=$('r2-q').value.trim(),out=$('r2-audio-out'); out.replaceChildren();
+  if(q.length<2) throw new Error('Escribe al menos dos caracteres en «Nombre del archivo» para revisar coincidencias.');
+  msg('r2-audio-m','Actualizando el índice de R2 y revisando pistas de audio…',true);
+  const j=await admin({op:'r2_audio',q});
+  const malos=(j.items||[]).filter(x=>!x.audio||x.audio.estado==='riesgo'); malos.forEach(x=>out.appendChild(r2AudioFila(x)));
+  const probables=(j.items||[]).filter(x=>x.audio&&x.audio.estado==='probable').length;
+  msg('r2-audio-m',(j.analizados?'Revisé '+j.analizados+' archivo(s): '+malos.length+' posibles problemas y '+probables+' con AAC probable.':'No encontré archivos con ese nombre.')+(j.limite?' Se alcanzó el límite de 50 coincidencias; acota la búsqueda para revisar las demás.':'')+(j.parcial?' El índice solo cubrió los primeros 20,000 objetos de R2.':''),!j.parcial);
+});
 
 /* ---- últimos archivos agregados al bucket R2, de cualquier día (se consultan al pulsar el botón) ---- */
 try { const g = localStorage.getItem('bbR2Ultimos'); if (g && [...$('r2-hoy-n').options].some(o => o.value === g)) $('r2-hoy-n').value = g; } catch (e) {}
