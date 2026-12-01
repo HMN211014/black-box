@@ -3210,6 +3210,7 @@ function iniciar(p, url, sinHist) {
   if (!id) calentar(url);
   actualP = id ? null : p;                       // los videos de Drive no permiten medir el avance
   tvPeli = p; tvUrl = url;
+  fit = p.cam && opcGet('camFill', true) ? 'fill' : fitPreferido();
   const g = id ? null : leerProg()[p.titulo];
   reanudar = g ? g.t : 0;
   H('pt').textContent = p.tituloVista || p.titulo; H('per').hidden = true;
@@ -3247,7 +3248,8 @@ const ASPECTOS = [
   { k: 'fill', n: 'Llenar pantalla', c: 'Llenar', d: 'Recorta los bordes' }
 ];
 let fit = 'auto';
-try { const g = localStorage.getItem('bbfit'); fit = g === 'cover' ? 'fill' : (ASPECTOS.some(x => x.k === g) ? g : 'auto'); } catch (e) {}
+function fitPreferido() { try { const g = localStorage.getItem('bbfit'); return g === 'cover' ? 'fill' : (ASPECTOS.some(x => x.k === g) ? g : 'auto'); } catch (e) { return 'auto'; } }
+fit = fitPreferido();
 function aspectoActual() { return ASPECTOS.find(x => x.k === fit) || ASPECTOS[0]; }
 function aspectoOriginal() { return V.videoWidth && V.videoHeight ? V.videoWidth / V.videoHeight : 0; }
 function aspectoTexto(r) { if (!r) return ''; const e = ASPECTOS.find(x => x.r && Math.abs(x.r - r) < 0.04); return e ? e.n : r.toFixed(2) + ':1'; }
@@ -3289,7 +3291,7 @@ function transformarAspecto(cambio) {
   pcr.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 950, fill: 'both' }).finished.then(() => pcr.getAnimations().forEach(x => x.cancel()), () => {});
   clearTimeout(fxT); fxT = setTimeout(() => V.classList.remove('fx'), 700);
 }
-function ponerAspecto(k) { fit = k; try { localStorage.setItem('bbfit', fit); } catch (e) {} transformarAspecto(aplicarFit); }
+function ponerAspecto(k) { fit = k; if (!(tvPeli && tvPeli.cam && opcGet('camFill', true))) try { localStorage.setItem('bbfit', fit); } catch (e) {} transformarAspecto(aplicarFit); }
 H('pa').onclick = () => { const i = ASPECTOS.findIndex(x => x.k === fit); ponerAspecto(ASPECTOS[(i + 1) % ASPECTOS.length].k); };
 let ultHoriz = innerWidth >= innerHeight;
 window.addEventListener('resize', () => {
@@ -5671,6 +5673,8 @@ function seccionOpciones() {
       '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="6.5" height="5" rx="1" style="fill:currentColor"/></svg>'));
   g.append(filaOpcion('Siguiente episodio automático', 'Al terminar un capítulo, empieza el siguiente tras una cuenta regresiva.', 'sig', true,
     '<svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>'));
+  g.append(filaOpcion('Llenar pantalla en películas CAM', 'Las películas con etiqueta CAM se abren llenando la pantalla.', 'camFill', true,
+    '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>'));
   w.append(g); return w;
 }
 
@@ -5814,7 +5818,7 @@ function perfCrear() {
   perfCargar(id);
 }
 function cfgPreferenciasDispositivo(filas) {
-  const grupo = cfgGrupo('PREFERENCIAS DEL DISPOSITIVO', filas, 'La imagen en imagen pasa el video a una ventanita al salir de la app. El siguiente episodio automático empieza el capítulo siguiente tras una cuenta regresiva.');
+  const grupo = cfgGrupo('PREFERENCIAS DEL DISPOSITIVO', filas, 'La imagen en imagen pasa el video a una ventanita al salir de la app. Las películas con etiqueta CAM pueden abrirse llenando la pantalla.');
   const push = cfgFila({ titulo: 'Activar notificaciones', sub: 'Recibe un aviso cuando tus pedidos estén listos.', onclick: null }); push.id = 'cuenta-push-btn';
   const pushTitulo = push.querySelector('b'), pushInfo = push.querySelector('small');
   const pintarPush = estado => {
@@ -5865,6 +5869,7 @@ function cfgMain() {
   const pref = [];
   if (document.documentElement.classList.contains('pip-ok')) pref.push(cfgFila({ titulo: 'Imagen en imagen', toggle: { k: 'pip', def: true } }));
   pref.push(cfgFila({ titulo: 'Siguiente episodio automático', toggle: { k: 'sig', def: true } }));
+  pref.push(cfgFila({ titulo: 'Llenar pantalla en películas CAM', sub: 'Inicia estas películas en modo Llenar.', toggle: { k: 'camFill', def: true } }));
   nodos.push(cfgPreferenciasDispositivo(pref));
   nodos.push(cfgGrupo(null, [cfgFila({ titulo: 'Relación de aspecto', azul: true, nav: true, valor: aspectoActual().n, onclick: () => cfgIr('aspecto') })]));
   const est = uEstadoTexto();
