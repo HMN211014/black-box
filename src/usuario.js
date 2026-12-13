@@ -711,6 +711,8 @@ function prepararCatalogo(db, kv) {
     try { await db.prepare('ALTER TABLE publicados ADD COLUMN proximamente INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
     try { await db.prepare('ALTER TABLE publicados ADD COLUMN actualizado INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
     await db.prepare('UPDATE publicados SET actualizado = creado WHERE actualizado = 0').run();
+    /* "novedades": cuándo entró cada capítulo, {"1x3": fecha}; "*" = la serie completa con plantilla (etiquetas de Recientes) */
+    try { await db.prepare("ALTER TABLE publicados ADD COLUMN novedades TEXT NOT NULL DEFAULT '{}'").run(); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
     const hecho = await db.prepare("SELECT valor FROM meta WHERE clave = 'catalogo_desde_kv'").first();
     if (hecho) return;
     let items = [], leido = true;
@@ -1347,8 +1349,8 @@ async function manejar({ request, env, params, waitUntil }) {
     try {
       if (db) {
         await prepararCatalogo(db, kv);
-        const r = await db.prepare('SELECT titulo, tmdb, link, tipo, episodios, version, proximamente, creado, actualizado FROM publicados ORDER BY creado, tmdb').all();
-        items = r.results.map(i => { const eps = epsDe(i.episodios), px = !!i.proximamente; return { titulo: i.titulo, tmdb: i.tmdb, link: px ? '' : i.link, version: i.version === 'subtitulada' ? 'subtitulada' : 'latino', creado: i.creado, actualizado: i.actualizado, ...(px ? { proximamente: true } : {}), ...(i.tipo === 'serie' ? { tipo: 'serie' } : {}), ...(!px && Object.keys(eps).length ? { episodios: eps } : {}) }; });
+        const r = await db.prepare('SELECT titulo, tmdb, link, tipo, episodios, version, proximamente, creado, actualizado, novedades FROM publicados ORDER BY creado, tmdb').all();
+        items = r.results.map(i => { const eps = epsDe(i.episodios), px = !!i.proximamente; return { titulo: i.titulo, tmdb: i.tmdb, link: px ? '' : i.link, version: i.version === 'subtitulada' ? 'subtitulada' : 'latino', creado: i.creado, actualizado: i.actualizado, ...(px ? { proximamente: true } : {}), ...(i.tipo === 'serie' ? { tipo: 'serie', nov: epsDe(i.novedades) } : {}), ...(!px && Object.keys(eps).length ? { episodios: eps } : {}) }; });
       }
     } catch (e) { console.error('[extras]', e && e.message); }
     let cols = [], ordenCols = [];
@@ -1799,11 +1801,13 @@ async function manejar({ request, env, params, waitUntil }) {
       await prepararCatalogo(db, kv);
       const tipo = cuerpo.tipo === 'serie' ? 'serie' : 'pelicula';
       const version = cuerpo.version === 'subtitulada' ? 'subtitulada' : cuerpo.version === 'latino' ? 'latino' : null;
-      const ya = await db.prepare('SELECT 1 AS x FROM publicados WHERE tmdb = ?1').bind(tmdb).first();
+      const ya = await db.prepare('SELECT link FROM publicados WHERE tmdb = ?1').bind(tmdb).first();
       if (!ya && (await totalPublicados(db)) >= 1500) return json({ error: 'Ya hay demasiadas películas publicadas desde el panel.' }, 400);
       const actualizado = Date.now();
       await db.prepare("INSERT INTO publicados (tmdb, titulo, tipo, link, episodios, version, proximamente, creado, actualizado) VALUES (?1, ?2, ?3, ?4, '{}', COALESCE(?5, 'latino'), 0, ?6, ?7) ON CONFLICT(tmdb) DO UPDATE SET titulo = ?2, tipo = ?3, link = ?4, version = COALESCE(?5, publicados.version), proximamente = 0, actualizado = ?7")
         .bind(tmdb, titulo, tipo, link, version, actualizado, actualizado).run();
+      if (tipo === 'serie' && (!ya || !ya.link))       // primera vez con plantilla = todas las temporadas (corregir el enlace después no cuenta)
+        await db.prepare("UPDATE publicados SET novedades = json_set(novedades, '$.\"*\"', ?2) WHERE tmdb = ?1").bind(tmdb, actualizado).run();
       if (typeof cuerpo.cam === 'boolean') await aplicarCam(db, [{ tmdb, tipo, titulo, cam: cuerpo.cam }]);       // si ya existía, se conservan sus capítulos sueltos
       if (cuerpo.introdb !== undefined) await guardarIntroDbTitulo(db, tmdb, tipo, titulo, cuerpo.introdb === true);
       let lista = null;
@@ -1897,7 +1901,7 @@ async function manejar({ request, env, params, waitUntil }) {
         const eps = epsDe(ya.episodios);
         if (!eps[k] && Object.keys(eps).length >= 3000) return json({ error: 'Esta serie ya tiene demasiados capítulos.' }, 400);
       }
-      await db.prepare("UPDATE publicados SET titulo = ?2, tipo = 'serie', episodios = json_set(episodios, ?3, ?4), version = COALESCE(?5, version), proximamente = 0, actualizado = ?6 WHERE tmdb = ?1")
+      await db.prepare("UPDATE publicados SET titulo = ?2, tipo = 'serie', episodios = json_set(episodios, ?3, ?4), novedades = CASE WHEN json_extract(episodios, ?3) IS NULL THEN json_set(novedades, ?3, ?6) ELSE novedades END, version = COALESCE(?5, version), proximamente = 0, actualizado = ?6 WHERE tmdb = ?1")
         .bind(tmdb, titulo, '$."' + k + '"', link, version, Date.now()).run();       // cambia solo ese capítulo, de un solo golpe
       if (cuerpo.introdb !== undefined) await guardarIntroDbTitulo(db, tmdb, 'serie', titulo, cuerpo.introdb === true);
       const r = await db.prepare('SELECT episodios FROM publicados WHERE tmdb = ?1').bind(tmdb).first();

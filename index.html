@@ -944,6 +944,14 @@ body.con-q #vista-ped,body.con-q #vista-rec{display:none!important}
 /* ---- Series: insignia de temporadas y filas por género ---- */
 .card .cam,.card .imax{position:absolute;top:8px;right:8px;z-index:3;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.78);font-size:10px;font-weight:700;letter-spacing:.08em;line-height:1.3;text-shadow:none;pointer-events:none}
 .card .cam+.imax{top:31px}
+/* Recientes: etiqueta de novedad en las series (punto verde, naranja o rojo) */
+.card.lk:has(.rnov)::after{top:44px}
+.card .rnov{position:absolute;top:8px;left:8px;z-index:3;display:flex;align-items:center;gap:7px;max-width:calc(100% - 16px);padding:5px 10px 5px 8px;border-radius:999px;background:rgba(0,0,0,.68);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:11.5px;font-weight:700;line-height:1.2;text-shadow:none;pointer-events:none}
+.card .rnov::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--punto);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto) 30%,transparent),0 0 10px var(--punto)}
+.card .rnov-capitulo{--punto:#30d158}
+.card .rnov-temporada{--punto:#ff9f0a}
+.card .rnov-todas{--punto:#ff453a}
+@media(max-width:620px){.card .rnov{top:6px;left:6px;max-width:calc(100% - 12px);gap:6px;padding:4px 8px 4px 7px;font-size:10px}.card .rnov::before{width:8px;height:8px}}
 .card .ins{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1.2;text-shadow:none;pointer-events:none}
 #gen:empty{display:none}
 
@@ -1865,9 +1873,9 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
 <div class="pp-sheet" id="pedplus" hidden role="dialog" aria-modal="true" aria-label="Pedidos con el plan Plus"><div class="pp-box" id="pp-box"></div></div>
 <section id="vista-rec" hidden aria-label="Recientes">
   <h3 class="rt">Recientes</h3>
-  <p class="rsub">Las últimas películas que se subieron.</p>
+  <p class="rsub">Las últimas películas y series que se subieron.</p>
   <div class="grid" id="rec-grid"></div>
-  <p class="cvacio" id="rec-vacio" hidden>Aún no hay películas.</p>
+  <p class="cvacio" id="rec-vacio" hidden>Aún no hay títulos.</p>
 </section>
 <section id="vista-ped" hidden aria-label="Pedidos">
   <div class="pedw" id="pedw"></div>
@@ -2262,10 +2270,11 @@ const peliculas = (window.PELICULAS_DB && window.PELICULAS_DB.length) ? window.P
     if (x.actualizado) existente.actualizado = Number(x.actualizado) || existente.actualizado;
     if (x.proximamente) { existente.link = ''; existente.enlace = ''; existente.plantilla = ''; delete existente.episodios; existente.proximamente = true; }
     if (x.version) existente.version = x.version;
+    if (x.nov) existente.nov = x.nov;
     return;
   }
   if (x.link || x.proximamente || (sr && x.episodios))
-    peliculas.push(sr ? { titulo: x.titulo, tipo: 'serie', tmdb: x.tmdb, version: x.version, creado: x.creado, actualizado: x.actualizado, proximamente: !!x.proximamente, enlace: x.proximamente ? '' : (x.link || ''), ...(!x.proximamente && x.episodios ? { episodios: x.episodios } : {}) } : { titulo: x.titulo, tmdb: x.tmdb, version: x.version, creado: x.creado, actualizado: x.actualizado, proximamente: !!x.proximamente, link: x.proximamente ? '' : x.link });
+    peliculas.push(sr ? { titulo: x.titulo, tipo: 'serie', nov: x.nov, tmdb: x.tmdb, version: x.version, creado: x.creado, actualizado: x.actualizado, proximamente: !!x.proximamente, enlace: x.proximamente ? '' : (x.link || ''), ...(!x.proximamente && x.episodios ? { episodios: x.episodios } : {}) } : { titulo: x.titulo, tmdb: x.tmdb, version: x.version, creado: x.creado, actualizado: x.actualizado, proximamente: !!x.proximamente, link: x.proximamente ? '' : x.link });
 });
 /* Etiqueta CAM (película grabada en cine) elegida desde el panel: aplica a cualquier título, venga de index.html o del panel.
    cam:1 = lleva la etiqueta · cam:0 = se la quitaron (tapa un cam:true escrito en index.html) y q = cuándo, para subirla en "Recientes". */
@@ -2296,6 +2305,7 @@ const series = [
 ];
 for (let i = peliculas.length - 1; i >= 0; i--) if (peliculas[i].tipo === 'serie') {
   const s = peliculas.splice(i, 1)[0], ya = series.find(z => z.tmdb && Number(z.tmdb) === Number(s.tmdb));
+  if (ya && s.nov) { ya.nov = s.nov; ya.creado = s.creado; }
   if (!ya) series.unshift(s);                                                  // serie nueva del panel
   else if (!ya.enlace && !ya.link && !ya.episodios) { ya.enlace = s.enlace || ''; if (s.episodios) ya.episodios = s.episodios; }   // la escrita arriba sin enlaces recibe los del panel
 }
@@ -2350,7 +2360,7 @@ async function completar(p) {
   if (!TMDB_KEY || TMDB_KEY.startsWith("TU_")) return false;
   try {
     const c = JSON.parse(localStorage.getItem(clave5(p)));
-    if (c && (p.tipo !== 'serie' || (c.temporadas && c.sv))) return false;   // ya estaba guardado (las series sin temporadas se piden de nuevo)
+    if (c && (p.tipo !== 'serie' || (c.temporadas && c.sv && !faltanCapitulos(p, c.temporadas)))) return false;   // ya estaba guardado (las series sin temporadas se piden de nuevo)
   } catch (e) {}
   const serie = p.tipo === 'serie', tipo = serie ? 'tv' : 'movie';
   try {
@@ -2433,6 +2443,10 @@ const poster = (p, el) => {
   if (p.poster) { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.dataset.tvPoster = p.poster; i.dataset.tvBackdrop = p.fondo || p.backdrop || ''; i.onload = () => { if (i.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) i.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.5,1)' }); }; i.src = p.poster; i.onerror = () => i.remove(); el.prepend(i); if (window.bbTvAplicarTarjeta) requestAnimationFrame(() => window.bbTvAplicarTarjeta(el)); }
 };
 
+/* ¿Se subió un capítulo que los datos guardados de TMDB todavía no conocen? (temporada nueva: hay que volver a pedirlos) */
+function faltanCapitulos(p, ts) {
+  return Object.keys(p.nov || {}).some(k => { const [t, e] = k.split('x').map(Number); return t && !ts.some(x => x.n === t && x.eps >= e); });
+}
 function insigniaSerie() {}                           // ya no se muestra el recuadro de "N temporadas" sobre los pósters (se deja vacía porque otras partes la llaman)
 const crearTarjeta = p => {
   const b = document.createElement('button');
@@ -2513,6 +2527,7 @@ function ordenar() {
   [peliculas, series].forEach(l => l.sort((a, b) => (esActual(b) - esActual(a)) || (a._i - b._i))); datosVer++;
   document.getElementById('grid').replaceChildren(...ordenarAlAzar(L()).map(p => tarjetas.get(p)).filter(Boolean));
   pintarPopulares(); pintarGeneros(); pintarRecientesAnio(); compactarGrid();
+  if (!document.getElementById('vista-rec').hidden) pintarRecientes();      // llegaron las temporadas: se ajustan las etiquetas
 }
 const fechaCatalogo = p => { const v = p.actualizado || p.creado || p.created_at || p.agregado || p.fecha_subida || p.subida || ''; return Number(v) || Date.parse(v) || 0; };
 function pintarRecientesAnio() {
@@ -4357,23 +4372,46 @@ function irA(v, desdeRuta) {                         // v: inicio | series | ped
   volverY = null; fuenteVT = null;
   conTransicion(hacer, { tipo: 'tab' });
 }
-/* ---------- Recientes: las últimas películas subidas ----------
+/* ---------- Recientes: las últimas películas y series subidas ----------
    Si la base de datos trae una fecha (creado / created_at / agregado / fecha_subida) se ordena por ella;
    si no, por la posición en la lista. RECIENTES_AL_FINAL = true -> las últimas subidas son las del final de la lista. */
 const RECIENTES_AL_FINAL = true, RECIENTES_MAX = 40;
 const RECIENTES_SIN_CAM_DIAS = 14;                    // una película a la que se le quita la etiqueta CAM sube al inicio de Recientes durante estos días
-const fechaSubida = p => { const v = p.creado || p.created_at || p.agregado || p.fecha_subida || p.subida || ''; const t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; };
+const fechaSubida = p => { const v = p.creado || p.created_at || p.agregado || p.fecha_subida || p.subida || ''; const t = Number(v) || (v ? Date.parse(v) : NaN);
+  const f = Math.max(isNaN(t) ? 0 : t, ...Object.values(p.nov || {}).map(Number).filter(Boolean)); return f || null; };     // en series cuenta el último capítulo subido
+/* Etiquetas de series: se muestran durante estos días desde que se subió */
+const NOVEDAD_DIAS = 14;
+const NOVEDADES = { capitulo: 'Capítulo nuevo', temporada: 'Temporada completa', todas: 'Todas las temporadas' };
+function novedadSerie(p) {
+  if (p.tipo !== 'serie' || p.proximamente || !p.nov) return null;
+  const desde = Date.now() - NOVEDAD_DIAS * 864e5;
+  if (+p.nov['*'] >= desde) return 'todas';
+  const nuevos = new Set(Object.keys(p.nov).filter(k => k !== '*' && +p.nov[k] >= desde));
+  if (!nuevos.size) return null;
+  const ts = (p.temporadas || []).filter(x => x.eps > 0);
+  const completas = ts.filter(x => Array.from({ length: x.eps }, (_, i) => x.n + 'x' + (i + 1)).every(k => nuevos.has(k))).length;
+  if (completas > 1 && completas === ts.length) return 'todas';
+  return completas ? 'temporada' : 'capitulo';
+}
+function tarjetaReciente(p) {
+  const b = tCol(p), n = novedadSerie(p);
+  if (n) {
+    const e = document.createElement('span'); e.className = 'rnov rnov-' + n; e.textContent = NOVEDADES[n];
+    b.appendChild(e); b.setAttribute('aria-label', b.getAttribute('aria-label') + ': ' + NOVEDADES[n].toLowerCase());
+  }
+  return b;
+}
 function pintarRecientes() {
   const ahora = Date.now(), ventana = RECIENTES_SIN_CAM_DIAS * 864e5, sinCam = p => !p.cam && p.camQuitado && ahora - p.camQuitado < ventana;
-  const lista = [...peliculas].sort((a, b) => {
+  const lista = todas().sort((a, b) => {
     const sa = sinCam(a), sb = sinCam(b);
     if (sa || sb) return sa && sb ? b.camQuitado - a.camQuitado : sa ? -1 : 1;     // las que ya no son CAM, primero (la más reciente arriba)
     const x = fechaSubida(a), y = fechaSubida(b);
-    if (x !== null && y !== null && x !== y) return y - x;                       // fecha más nueva primero
+    if (x !== y) return x === null ? 1 : y === null ? -1 : y - x;                // fecha más nueva primero; sin fecha, al final
     return RECIENTES_AL_FINAL ? b._i - a._i : a._i - b._i;                      // si no hay fecha: por posición en la lista
   }).slice(0, RECIENTES_MAX);
   tarjetasCol.clear();                                                           // las tarjetas de la colección anterior ya no están en pantalla
-  H('rec-grid').replaceChildren(...lista.map(tCol));
+  H('rec-grid').replaceChildren(...lista.map(tarjetaReciente));
   H('rec-vacio').hidden = !!lista.length; H('rec-grid').hidden = !lista.length;
 }
 document.querySelectorAll('#dock .dk[data-v]').forEach(b => b.addEventListener('click', () => { if (window.posicionarVidrio) window.posicionarVidrio(b); cerrarBusqueda(); irA(b.dataset.v); }));

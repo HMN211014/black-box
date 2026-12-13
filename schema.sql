@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS publicados (
   tipo      TEXT NOT NULL DEFAULT 'pelicula',   -- pelicula | serie
   link      TEXT NOT NULL DEFAULT '',           -- enlace de la película, o plantilla {t}/{e} de la serie
   episodios TEXT NOT NULL DEFAULT '{}',
+  novedades TEXT NOT NULL DEFAULT '{}',        -- cuándo entró cada capítulo: {"1x1": fecha}; "*" = serie completa
   creado    INTEGER NOT NULL
 );
 
