@@ -4120,7 +4120,7 @@ function actualizarCont() {
   const pr = leerProg(), antes = JSON.stringify(pr), lista = [];
   limitarProg(pr);
   if (JSON.stringify(pr) !== antes) escribirProg(pr);   // elimina del almacenamiento y de la cuenta lo que ya quedó fuera de las 8 más recientes
-  L().forEach(p => {
+  todas().forEach(p => {                                  // películas y series juntas, en cualquiera de las dos secciones
     if (!p.link) return;
     if (conEpisodios(p)) { const k = ultimoProgKey(p, pr); if (k) lista.push({ p, k, g: pr[k], ...parEp(k) }); }
     else if (pr[p.titulo]) lista.push({ p, k: p.titulo, g: pr[p.titulo] });
