@@ -966,6 +966,14 @@ body.con-q #vista-ped,body.con-q #vista-rec{display:none!important}
 :is(#aviso-rec,#aviso-pa) b{display:block;font-size:14px;line-height:1.3}
 :is(#aviso-rec,#aviso-pa) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
 :is(#aviso-rec,#aviso-pa) button{flex:none;border:0;background:none;color:rgba(255,255,255,.55);font-size:13px;padding:2px 5px;cursor:pointer}
+/* Aviso de sesión cerrada porque la cuenta se abrió en otro dispositivo */
+#aviso-ses{width:min(340px,calc(100vw - 40px));margin:auto;padding:24px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.2);background:rgb(14,14,17);color:#fff;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+#aviso-ses::backdrop{background:rgba(0,0,0,.65)}
+#aviso-ses h2{margin:0 0 10px;font-size:19px;line-height:1.25}
+#aviso-ses p{margin:0 0 18px;font-size:14px;line-height:1.45;color:rgba(255,255,255,.7)}
+#aviso-ses button{display:block;width:100%;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;cursor:pointer}
+#aviso-ses .av-si{background:#fff;color:#000}
+#aviso-ses .av-no{margin-top:6px;background:none;color:rgba(255,255,255,.65);font-weight:600}
 @media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa){transition:opacity .2s;transform:none}}
 /* en el reproductor va dentro de #player, para girar junto con él en vertical */
 #aviso-pa{position:absolute;z-index:30;cursor:default}
@@ -6288,7 +6296,7 @@ async function retomarSesion() {
     U.codigoCanjeado = j.codigoCanjeado === true;
     U.google = typeof j.google === 'string' ? j.google : '';
     if (j.correo) { U.correo = j.correo; U.acceso = j.acceso || null; U.lista = j.lista || []; uBtn(); uPlan(); await uBajar().catch(() => {}); }
-    else guardarToken('');                                        // el servidor confirmó que esa sesión ya no existe
+    else { guardarToken(''); if (j.motivo === 'otro_dispositivo') avisarOtroDispositivo(); }      // el servidor confirmó que esa sesión ya no existe
     sesionRetomada = true; return true;
   }
   return false;
@@ -6303,6 +6311,25 @@ const reintentarSesion = async () => {
   if (await retomarSesion()) { uBtn(); uPlan(); decidirAcceso(); }
 };
 window.addEventListener('online', reintentarSesion);
+/* La cuenta se abrió en otro dispositivo: se explica por qué aquí se cerró la sesión. */
+function avisarOtroDispositivo() {
+  if (document.getElementById('aviso-ses')) return;
+  const d = document.createElement('dialog'); d.id = 'aviso-ses'; d.setAttribute('aria-labelledby', 'aviso-ses-t');
+  d.innerHTML = '<h2 id="aviso-ses-t">Tu cuenta se abrió en otro dispositivo</h2><p>Por eso se cerró la sesión aquí. Si vuelves a entrar, se cerrará la sesión más antigua.</p><button type="button" class="av-si">Iniciar sesión</button><button type="button" class="av-no">Ahora no</button>';
+  d.querySelector('.av-si').onclick = () => { d.close(); if (accesoActivo()) { explorando = false; mostrarAcceso(); } else abrirAjustes(); };
+  d.querySelector('.av-no').onclick = () => d.close();
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); d.showModal();
+}
+/* Al volver a la app se revisa si la sesión sigue aquí (sin interrumpir un video que esté abierto). */
+let revisadaEn = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !U.correo || !H('player').hidden || Date.now() - revisadaEn < 30000) return;
+  revisadaEn = Date.now();
+  let j; try { j = await api('usuario/yo'); } catch (e) { return; }
+  if (!j || j.servicio !== true || j.motivo !== 'otro_dispositivo') return;      // cualquier otra respuesta no cierra nada
+  guardarToken(''); U.correo = ''; U.acceso = null; U.lista = []; uBtn(); uPlan(); actualizarCont(); cerrarHoja(); decidirAcceso(); avisarOtroDispositivo();
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reintentarSesion(); });
 
 /* ---------- Colecciones por temática ----------

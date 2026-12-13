@@ -217,3 +217,6 @@ CREATE TABLE IF NOT EXISTS cuentas_google (
   creado  INTEGER NOT NULL
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS cuentas_google_correo ON cuentas_google (correo);
+
+-- Sesiones cerradas porque la cuenta se abrió en otro dispositivo (para avisar el motivo)
+CREATE TABLE IF NOT EXISTS sesiones_reemplazadas (token TEXT PRIMARY KEY, fecha INTEGER NOT NULL) WITHOUT ROWID;

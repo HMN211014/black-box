@@ -414,13 +414,22 @@ async function sumarIntento(db, clave, segundos) {
 const borrarIntentos = (db, clave) => db.prepare('DELETE FROM intentos WHERE clave = ?1').bind(clave).run();
 
 /* ---- Sesiones y límite de pantallas simultáneas ---- */
+/* Sesiones cerradas porque la cuenta se abrió en otro dispositivo: así la página puede explicar el motivo. La tabla se crea sola. */
+let reemplazadasListo = null;
+function asegurarReemplazadas(db) {
+  if (!reemplazadasListo) reemplazadasListo = db.prepare('CREATE TABLE IF NOT EXISTS sesiones_reemplazadas (token TEXT PRIMARY KEY, fecha INTEGER NOT NULL) WITHOUT ROWID').run().catch(e => { reemplazadasListo = null; throw e; });
+  return reemplazadasListo;
+}
 async function crearSesion(db, correo) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const ahora = Date.now();
   const acceso = await accesoDe(db, correo);
   const limite = ['plus', 'distribuidor'].includes(acceso.plan) ? 3 : 1;
+  await asegurarReemplazadas(db);
   await db.batch([
     db.prepare('INSERT INTO sesiones (token, correo, creado, expira) VALUES (?1, ?2, ?3, ?4)').bind(token, correo, ahora, ahora + SESION_DIAS * DIA),
+    // antes de borrarlas se anota cuáles salen por el límite (no las que ya estaban vencidas)
+    db.prepare('INSERT OR IGNORE INTO sesiones_reemplazadas (token, fecha) SELECT token, ?2 FROM sesiones WHERE correo = ?1 AND expira > ?2 AND token NOT IN (SELECT token FROM sesiones WHERE correo = ?1 AND expira > ?2 ORDER BY creado DESC LIMIT ?3)').bind(correo, ahora, limite),
     // deja solo las sesiones más recientes (según el plan) y borra las vencidas de esta cuenta
     db.prepare('DELETE FROM sesiones WHERE correo = ?1 AND token NOT IN (SELECT token FROM sesiones WHERE correo = ?1 AND expira > ?2 ORDER BY creado DESC LIMIT ?3)').bind(correo, ahora, limite),
   ]);
@@ -428,6 +437,7 @@ async function crearSesion(db, correo) {
     await db.batch([
       db.prepare('DELETE FROM sesiones WHERE expira < ?1').bind(ahora),
       db.prepare('DELETE FROM intentos WHERE expira < ?1').bind(ahora),
+      db.prepare('DELETE FROM sesiones_reemplazadas WHERE fecha < ?1').bind(ahora - SESION_DIAS * DIA),
     ]);
   }
   return token;
@@ -1210,7 +1220,13 @@ async function manejar({ request, env, params, waitUntil }) {
   if (accion === 'yo' && request.method === 'GET') {
     const sesion = await sesionDe(request, db), correo = sesion && sesion.correo;
     const google = String(env.GOOGLE_CLIENT_ID || '').trim();       // el ID de cliente es público: el navegador lo necesita para mostrar el botón de Google
-    if (!correo) return json({ servicio: true, correo: '', codigoCanjeado: false, google });
+    if (!correo) {
+      await asegurarReemplazadas(db);
+      for (const t of tokensDe(request))
+        if (await db.prepare('SELECT 1 AS x FROM sesiones_reemplazadas WHERE token = ?1').bind(t).first())      // se avisa una vez: de paso se quita la cookie
+          return json({ servicio: true, correo: '', codigoCanjeado: false, google, motivo: 'otro_dispositivo' }, 200, { 'Set-Cookie': cookieSesion('', 0) });
+      return json({ servicio: true, correo: '', codigoCanjeado: false, google });
+    }
     const codigoCanjeado = !!(await db.prepare('SELECT 1 AS x FROM codigos WHERE usado_por = ?1 LIMIT 1').bind(correo).first());
     // la sesión se renueva sola mientras se use: otros SESION_DIAS desde hoy (como mucho una escritura al día por sesión)
     const t = sesion.token, ahora = Date.now();
