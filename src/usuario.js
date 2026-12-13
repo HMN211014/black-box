@@ -6,7 +6,7 @@
 import { avisarUsuario, asegurarPush, avisarAdmins, asegurarPushAdmin } from './push.js';
 
 const enc = new TextEncoder();
-const SESION_DIAS = 30;
+const SESION_DIAS = 180;
 const PRUEBA_DIAS = 0;
 const DIA = 86400000;
 const PLANES_OK = ['gratis', 'basico', 'plus', 'pedidos', 'distribuidor'];
@@ -432,12 +432,12 @@ async function crearSesion(db, correo) {
   }
   return token;
 }
-function tokenDe(request) {
-  const m = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)bb_sesion=([\w-]+)/);
-  if (m) return m[1];
-  // respaldo: si el navegador o la app borró la cookie, el dispositivo manda su copia del token en Authorization
+/* El dispositivo guarda dos copias de la sesión: la cookie y la que manda en Authorization. Cualquiera puede quedar vieja
+   (la app o el navegador no alcanzó a guardar la cookie nueva), así que se prueban las dos antes de darla por cerrada. */
+function tokensDe(request) {
+  const c = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)bb_sesion=([\w-]+)/);
   const b = (request.headers.get('Authorization') || '').match(/^Bearer\s+([\w-]+)$/);
-  return b ? b[1] : null;
+  return [...new Set([c && c[1], b && b[1]].filter(Boolean))];
 }
 /* Historial de lo que ve cada cuenta (solo lo consulta el admin, botón «Detalles»). Una fila por cuenta y título; la tabla se crea sola. */
 let historialListo = null;
@@ -451,12 +451,19 @@ function asegurarBloqueos(db) {
   if (!bloqueosListo) bloqueosListo = db.prepare('CREATE TABLE IF NOT EXISTS usuarios_bloqueados (correo TEXT PRIMARY KEY, fecha INTEGER NOT NULL) WITHOUT ROWID').run().catch(e => { bloqueosListo = null; throw e; });
   return bloqueosListo;
 }
-async function correoDeSesion(request, db) {
-  const t = tokenDe(request);
-  if (!t) return null;
+async function sesionDe(request, db) {                        // { correo, token } de la primera copia que siga vigente
+  const tokens = tokensDe(request);
+  if (!tokens.length) return null;
   await asegurarBloqueos(db);       // una cuenta bloqueada deja de tener sesión válida en todo (cuenta, progreso, pedidos, códigos…)
-  const r = await db.prepare('SELECT s.correo FROM sesiones s WHERE s.token = ?1 AND s.expira > ?2 AND NOT EXISTS (SELECT 1 FROM usuarios_bloqueados b WHERE b.correo = s.correo)').bind(t, Date.now()).first();
-  return r ? r.correo : null;
+  for (const token of tokens) {
+    const r = await db.prepare('SELECT s.correo FROM sesiones s WHERE s.token = ?1 AND s.expira > ?2 AND NOT EXISTS (SELECT 1 FROM usuarios_bloqueados b WHERE b.correo = s.correo)').bind(token, Date.now()).first();
+    if (r) return { correo: r.correo, token };
+  }
+  return null;
+}
+async function correoDeSesion(request, db) {
+  const s = await sesionDe(request, db);
+  return s ? s.correo : null;
 }
 
 /* ---- Google: iniciar sesión o crear cuenta con una cuenta de Google ----
@@ -1195,21 +1202,21 @@ async function manejar({ request, env, params, waitUntil }) {
 
   /* ---- Cerrar sesión ---- */
   if (accion === 'salir' && esPost) {
-    const t = tokenDe(request);
-    if (t) await db.prepare('DELETE FROM sesiones WHERE token = ?1').bind(t).run();
+    for (const t of tokensDe(request)) await db.prepare('DELETE FROM sesiones WHERE token = ?1').bind(t).run();
     return json({ ok: true }, 200, { 'Set-Cookie': cookieSesion('', 0) });
   }
 
   /* ---- Estado ---- */
   if (accion === 'yo' && request.method === 'GET') {
-    const correo = await correoDeSesion(request, db);
+    const sesion = await sesionDe(request, db), correo = sesion && sesion.correo;
     const google = String(env.GOOGLE_CLIENT_ID || '').trim();       // el ID de cliente es público: el navegador lo necesita para mostrar el botón de Google
     if (!correo) return json({ servicio: true, correo: '', codigoCanjeado: false, google });
     const codigoCanjeado = !!(await db.prepare('SELECT 1 AS x FROM codigos WHERE usado_por = ?1 LIMIT 1').bind(correo).first());
-    // la sesión se renueva sola mientras se use: otros 30 días desde hoy (como mucho una escritura al día por sesión)
-    const t = tokenDe(request), ahora = Date.now();
-    if (t) await db.prepare('UPDATE sesiones SET expira = ?1 WHERE token = ?2 AND expira < ?3').bind(ahora + SESION_DIAS * DIA, t, ahora + (SESION_DIAS - 1) * DIA).run();
-    return json({ servicio: true, correo, codigoCanjeado, google, ...(await estadoDe(db, correo)) }, 200, t ? { 'Set-Cookie': cookieSesion(t, SESION_DIAS) } : {});
+    // la sesión se renueva sola mientras se use: otros SESION_DIAS desde hoy (como mucho una escritura al día por sesión)
+    const t = sesion.token, ahora = Date.now();
+    await db.prepare('UPDATE sesiones SET expira = ?1 WHERE token = ?2 AND expira < ?3').bind(ahora + SESION_DIAS * DIA, t, ahora + (SESION_DIAS - 1) * DIA).run();
+    // se devuelven las dos copias iguales: la cookie por cabecera y el token para el respaldo del dispositivo
+    return json({ servicio: true, correo, token: t, codigoCanjeado, google, ...(await estadoDe(db, correo)) }, 200, { 'Set-Cookie': cookieSesion(t, SESION_DIAS) });
   }
 
   /* ---- Datos de la cuenta (progreso y capítulos vistos) ---- */
