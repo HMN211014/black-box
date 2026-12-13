@@ -370,6 +370,10 @@ svg.st text{fill:currentColor;stroke:none}
 .cp-dialog.vertical .cp-grid .ctile{aspect-ratio:2/3}
 @media(max-width:650px){.cp-dialog{width:96vw;height:94dvh;border-radius:20px}.cp-hero{min-height:190px;padding:20px}.cp-body{padding:16px}.cp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cp-grid .ctile{border-radius:14px}.cp-grid .ctile .wm{font-size:calc(18px * var(--ts,1))}}
 @media(max-width:650px){.cp-dialog.vertical{width:96vw;height:94dvh}.cp-dialog.vertical .cp-hero{height:var(--cp-hero-height,43%);min-height:230px;max-height:none;padding:20px}.cp-dialog.vertical .cp-body{padding:16px}.cp-dialog.vertical .cp-grid{gap:10px}}
+/* La miniatura de una colección es la misma "foto" en cualquier pantalla: letra y márgenes crecen con el cuadro,
+   así al girar el teléfono no cambian los renglones ni las proporciones (igual que la vista previa del panel). */
+#cols .ctile,.cp-grid .ctile{container-type:inline-size;padding:4%}
+#cols .ctile .wm,.cp-grid .ctile .wm{font-size:calc(14.8cqw * var(--ts,1))}
 
 /* Marcas de género para las tarjetas de inicio */
 .genre-mark{display:grid;place-items:center;width:34px;height:26px;flex:none;border-radius:8px;color:rgba(255,255,255,.82);font-size:9px;font-weight:750;letter-spacing:.12em;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12)}

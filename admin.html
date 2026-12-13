@@ -140,12 +140,11 @@ td.k{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
 .ep .er input{margin:0;height:42px;font-size:15px;flex:1;min-width:0}
 .ep .er button{height:42px;width:46px;padding:0;font-size:22px;flex:none}
 /* Vista previa del cuadro de una colección: mismo dibujo que en la página, en horizontal y en vertical */
-.co-pvs{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;align-items:end;max-width:440px;margin:14px auto 16px}
+.co-pvs{display:grid;grid-template-columns:172fr 250fr;gap:14px;align-items:end;max-width:440px;margin:14px auto 16px}
 .co-pvs figure{margin:0;min-width:0}
 .co-pvs figcaption{margin-top:8px;text-align:center;font-size:12px;line-height:1.3;opacity:.7}
 .co-pvs figcaption b{display:block;font-size:13px}
-.cotile{container-type:inline-size;position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;align-content:center;aspect-ratio:16/10;padding:10px;border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 34px rgba(0,0,0,.55)}
-.cotile.v{aspect-ratio:2/3}
+.cotile{container-type:inline-size;position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;align-content:center;aspect-ratio:16/10;padding:4%;border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 34px rgba(0,0,0,.55)}
 .cotile::before{content:"";position:absolute;inset:0;z-index:-1}
 .cotile.img::before{background:rgba(0,0,0,.38)}
 .cotile.img.sin-nombre::before{background:none}
@@ -153,8 +152,7 @@ td.k{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
 .cotile.t-rayos:not(.img)::before{background:repeating-conic-gradient(from 0deg at 50% 130%,rgba(255,255,255,.11) 0 5deg,transparent 5deg 13deg),radial-gradient(60% 70% at 50% 110%,rgba(255,255,255,.22),transparent 70%)}
 .cotile.t-estrellas:not(.img)::before{background:radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 70%,#fff,transparent),radial-gradient(1px 1px at 35% 80%,#fff,transparent),radial-gradient(1px 1px at 55% 55%,#fff,transparent)}
 .cotile::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 38%,transparent 62%)}
-.cotile .wm{position:relative;z-index:1;display:block;max-width:100%;text-align:center;line-height:1.05;text-wrap:balance;font-size:calc(13.6cqw * var(--ts,1));filter:drop-shadow(0 2px 10px rgba(0,0,0,.4));cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
-.cotile.v .wm{font-size:calc(10.6cqw * var(--ts,1))}
+.cotile .wm{position:relative;z-index:1;display:block;max-width:100%;text-align:center;line-height:1.05;text-wrap:balance;font-size:calc(14.8cqw * var(--ts,1));filter:drop-shadow(0 2px 10px rgba(0,0,0,.4));cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
 .cotile .wm[hidden]{display:none}
 .cotile .wm img{display:block;max-width:100%;max-height:100%;object-fit:contain;transform:scale(var(--ts,1));-webkit-user-drag:none}
 .cotile.tpos .wm{position:absolute;left:var(--px);top:var(--py);transform:translate(-50%,-50%);width:max-content;max-width:92%}
@@ -665,8 +663,8 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <div id="co-lista" aria-live="polite"></div>
     <div class="row" style="margin-top:12px"><button class="g" id="co-orden-guardar" type="button" disabled>Guardar orden visual</button></div>
     <div class="co-pvs" aria-label="Vista previa del cuadro">
-      <figure><div class="cotile" id="co-prev"><span class="wm" id="co-pn">Nombre</span></div><figcaption><b>Horizontal</b>Pantalla principal</figcaption></figure>
-      <figure><div class="cotile v" id="co-prev-v"><span class="wm">Nombre</span></div><figcaption><b>Vertical</b>Subpanel en presentación vertical</figcaption></figure>
+      <figure><div class="cotile" id="co-prev-v"><span class="wm">Nombre</span></div><figcaption><b>Pantalla vertical</b>Teléfono de pie</figcaption></figure>
+      <figure><div class="cotile" id="co-prev"><span class="wm" id="co-pn">Nombre</span></div><figcaption><b>Pantalla horizontal</b>Teléfono acostado, PC y TV</figcaption></figure>
     </div>
 
     <label>Nombre<input id="co-nombre" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Harry Potter"></label>
