@@ -139,8 +139,26 @@ td.k{font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
 .ep .er{display:flex;gap:8px;margin-top:6px}
 .ep .er input{margin:0;height:42px;font-size:15px;flex:1;min-width:0}
 .ep .er button{height:42px;width:46px;padding:0;font-size:22px;flex:none}
-.cp{display:grid;place-items:center;aspect-ratio:16/10;max-width:300px;margin:0 auto 16px;border-radius:22px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 34px rgba(0,0,0,.55)}
-.cp{position:relative}.cp span{font-size:28px;line-height:1.05;text-align:center;padding:0 12px;filter:drop-shadow(0 2px 10px rgba(0,0,0,.4))}
+/* Vista previa del cuadro de una colección: mismo dibujo que en la página, en horizontal y en vertical */
+.co-pvs{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;align-items:end;max-width:440px;margin:14px auto 16px}
+.co-pvs figure{margin:0;min-width:0}
+.co-pvs figcaption{margin-top:8px;text-align:center;font-size:12px;line-height:1.3;opacity:.7}
+.co-pvs figcaption b{display:block;font-size:13px}
+.cotile{container-type:inline-size;position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;align-content:center;aspect-ratio:16/10;padding:10px;border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 34px rgba(0,0,0,.55)}
+.cotile.v{aspect-ratio:2/3}
+.cotile::before{content:"";position:absolute;inset:0;z-index:-1}
+.cotile.img::before{background:rgba(0,0,0,.38)}
+.cotile.img.sin-nombre::before{background:none}
+.cotile.t-puntos:not(.img)::before{background:radial-gradient(rgba(255,255,255,.24) 1.3px,transparent 1.9px) 0 0/11px 11px,radial-gradient(70% 90% at 85% 0,rgba(255,255,255,.2),transparent 70%)}
+.cotile.t-rayos:not(.img)::before{background:repeating-conic-gradient(from 0deg at 50% 130%,rgba(255,255,255,.11) 0 5deg,transparent 5deg 13deg),radial-gradient(60% 70% at 50% 110%,rgba(255,255,255,.22),transparent 70%)}
+.cotile.t-estrellas:not(.img)::before{background:radial-gradient(1.5px 1.5px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 70%,#fff,transparent),radial-gradient(1px 1px at 35% 80%,#fff,transparent),radial-gradient(1px 1px at 55% 55%,#fff,transparent)}
+.cotile::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 38%,transparent 62%)}
+.cotile .wm{position:relative;z-index:1;display:block;max-width:100%;text-align:center;line-height:1.05;text-wrap:balance;font-size:calc(13.6cqw * var(--ts,1));filter:drop-shadow(0 2px 10px rgba(0,0,0,.4));cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.cotile.v .wm{font-size:calc(10.6cqw * var(--ts,1))}
+.cotile .wm[hidden]{display:none}
+.cotile .wm img{display:block;max-width:100%;max-height:100%;object-fit:contain;transform:scale(var(--ts,1));-webkit-user-drag:none}
+.cotile.tpos .wm{position:absolute;left:var(--px);top:var(--py);transform:translate(-50%,-50%);width:max-content;max-width:92%}
+
 input[type=color]{padding:4px;cursor:pointer}
 label.ck{display:flex;gap:10px;align-items:center;font-weight:500;margin-bottom:12px}
 label.ck input{width:22px;height:22px;margin:0;padding:0;flex:none}
@@ -646,7 +664,10 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <p class="s" style="margin:5px 0 0">Arrastra las filas o usa las flechas para cambiar el orden. Guarda para aplicarlo al inicio.</p>
     <div id="co-lista" aria-live="polite"></div>
     <div class="row" style="margin-top:12px"><button class="g" id="co-orden-guardar" type="button" disabled>Guardar orden visual</button></div>
-    <div class="cp" id="co-prev" style="margin-top:14px"><span id="co-pn">Nombre</span></div>
+    <div class="co-pvs" aria-label="Vista previa del cuadro">
+      <figure><div class="cotile" id="co-prev"><span class="wm" id="co-pn">Nombre</span></div><figcaption><b>Horizontal</b>Pantalla principal</figcaption></figure>
+      <figure><div class="cotile v" id="co-prev-v"><span class="wm">Nombre</span></div><figcaption><b>Vertical</b>Subpanel en presentación vertical</figcaption></figure>
+    </div>
 
     <label>Nombre<input id="co-nombre" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Harry Potter"></label>
     <label>Enlace corto<small class="h">Se llena solo. Solo letras sin acento, números y guiones. La colección abre en #/c/enlace-corto</small><input id="co-id" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="harry-potter"></label>
@@ -668,7 +689,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <label class="ck"><input type="checkbox" id="co-mayus" checked> Nombre en MAYÚSCULAS</label>
     <div class="dt" id="co-texto-box">
       <h4 style="margin:0 0 6px">Tamaño y posición del nombre</h4>
-      <p class="s" style="margin:0 0 8px">Arrastra el nombre dentro de la vista previa de arriba para moverlo, o usa los deslizadores. También aplica al logo si usas uno.</p>
+      <p class="s" style="margin:0 0 8px">Arrastra el nombre dentro de cualquiera de las dos vistas previas de arriba para moverlo, o usa los deslizadores. También aplica al logo si usas uno.</p>
       <div class="f">
         <label class="cp-range">Tamaño del texto<input id="co-texto-size" type="range" min="50" max="250" step="1" value="100"><output id="co-texto-size-val">100%</output></label>
         <label class="cp-range">Posición horizontal<input id="co-texto-x" type="range" min="0" max="100" step="0.5" value="50"><output id="co-texto-x-val">Centrado</output></label>
@@ -2592,15 +2613,25 @@ function coLeer() {
   };
 }
 function coPrev() {
-  const c = coLeer(), p = $('co-prev'), n = $('co-pn');
-  const f = c.fondo && /^https?:\/\/[^\s"'()\\]+$/.test(c.fondo) ? c.fondo : '';
-  p.style.background = (f ? 'url("' + f + '") center/cover,' : '') + 'linear-gradient(135deg,' + c.a + ',' + c.b + ')';
-  p.style.color = c.tx;
-  n.textContent = c.nombre || 'Nombre'; n.hidden = !!(c.sinNombre && f);
-  n.style.fontFamily = COL_FUENTES[c.fuente]; n.style.fontWeight = c.peso; n.style.letterSpacing = c.esp === 'normal' ? 'normal' : c.esp; n.style.textTransform = c.mayus ? 'uppercase' : 'none';
-  n.style.fontSize = (28 * c.textoSize / 100) + 'px';
-  if (coTxtPos) { n.style.position = 'absolute'; n.style.left = coTxtPos.x + '%'; n.style.top = coTxtPos.y + '%'; n.style.transform = 'translate(-50%,-50%)'; n.style.width = 'max-content'; n.style.maxWidth = '92%'; n.style.cursor = 'grab'; n.style.touchAction = 'none'; }
-  else { ['position', 'left', 'top', 'transform', 'width', 'maxWidth'].forEach(k => { n.style[k] = ''; }); n.style.cursor = 'grab'; n.style.touchAction = 'none'; }
+  const c = coLeer(), url = u => /^(https?:\/\/|\/)[^\s"'()\\]+$/.test(u) ? u : '';
+  const f = url(c.fondo), logo = url(c.logo);
+  ['co-prev', 'co-prev-v'].forEach(id => {
+    const p = $(id), n = p.querySelector('.wm');
+    p.classList.toggle('img', !!f); p.classList.toggle('sin-nombre', c.sinNombre); p.classList.toggle('tpos', !!coTxtPos);
+    ['puntos', 'rayos', 'estrellas'].forEach(t => p.classList.toggle('t-' + t, c.tema === t));
+    p.style.background = (f ? 'url("' + f + '") center/cover,' : '') + 'linear-gradient(135deg,' + c.a + ',' + c.b + ')';
+    p.style.color = c.tx;
+    p.style.setProperty('--ts', c.textoSize / 100);
+    if (coTxtPos) { p.style.setProperty('--px', coTxtPos.x + '%'); p.style.setProperty('--py', coTxtPos.y + '%'); }
+    n.hidden = c.sinNombre;
+    const texto = c.nombre || 'Nombre', clave = logo ? 'logo:' + logo : 'texto:' + texto;
+    if (n.dataset.clave !== clave) {                       // solo se vuelve a armar si cambió (así el logo no parpadea)
+      n.dataset.clave = clave;
+      if (logo) { const i = new Image(); i.alt = texto; i.draggable = false; i.onerror = () => { i.remove(); n.textContent = texto; }; i.src = logo; n.replaceChildren(i); }
+      else n.textContent = texto;
+    }
+    n.style.fontFamily = COL_FUENTES[c.fuente]; n.style.fontWeight = c.peso; n.style.letterSpacing = c.esp === 'normal' ? 'normal' : c.esp; n.style.textTransform = c.mayus ? 'uppercase' : 'none';
+  });
   $('co-texto-size-val').textContent = c.textoSize + '%';
   $('co-texto-x-val').textContent = coTxtPos ? coTxtPos.x + '%' : 'Centrado'; $('co-texto-y-val').textContent = coTxtPos ? coTxtPos.y + '%' : 'Centrado';
 }
@@ -2840,8 +2871,8 @@ if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!$('co-
 })();
 ['co-texto-x', 'co-texto-y'].forEach(id => $(id).addEventListener('input', () => { coTxtPos = { x: Number($('co-texto-x').value), y: Number($('co-texto-y').value) }; }));
 $('co-texto-reset').onclick = () => { coTxtPos = null; $('co-texto-size').value = 100; $('co-texto-x').value = 50; $('co-texto-y').value = 50; coPrev(); };
-(function () {                                          // arrastrar el nombre dentro de la vista previa del cuadro
-  const prev = $('co-prev'), nom = $('co-pn'); let arr = false;
+['co-prev', 'co-prev-v'].forEach(id => {                // arrastrar el nombre dentro de cualquiera de las dos vistas previas
+  const prev = $(id), nom = prev.querySelector('.wm'); let arr = false;
   const mover = e => {
     const r = prev.getBoundingClientRect(), cl = (v) => Math.max(0, Math.min(100, Math.round(v * 2) / 2));
     coTxtPos = { x: cl((e.clientX - r.left) / r.width * 100), y: cl((e.clientY - r.top) / r.height * 100) };
@@ -2850,7 +2881,7 @@ $('co-texto-reset').onclick = () => { coTxtPos = null; $('co-texto-size').value 
   nom.addEventListener('pointerdown', e => { arr = true; try { nom.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); mover(e); });
   nom.addEventListener('pointermove', e => { if (arr) mover(e); });
   ['pointerup', 'pointercancel'].forEach(t => nom.addEventListener(t, () => { arr = false; }));
-})();
+});
 document.querySelectorAll('#col-card input, #col-card select, #col-card textarea').forEach(e => e.addEventListener('input', coPrev));
 $('co-series').addEventListener('change', () => coTiles(true));
 $('co-nombre').addEventListener('input', () => { if (!coManual) $('co-id').value = slug($('co-nombre').value); });
