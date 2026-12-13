@@ -858,18 +858,28 @@ html[data-vte="subir"]::view-transition-old(root){animation:vte-s-o var(--vt-out
 /* ---- Sección Pedidos (por ahora solo un aviso) ---- */
 #vista-ped{min-height:100svh;display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 100px) 24px calc(var(--dockh) + 80px)}
 #vista-ped[hidden]{display:none}
-#vista-rec{min-height:100svh;padding:clamp(88px,12vh,120px) 0 calc(var(--dockh) + 80px)}
-#vista-rec[hidden]{display:none}
-#vista-rec .rt{margin-top:0}
+#vista-rec,#vista-anio{min-height:100svh;padding:clamp(88px,12vh,120px) 0 calc(var(--dockh) + 80px)}
+#vista-rec[hidden],#vista-anio[hidden]{display:none}
+#vista-rec .rt,#vista-anio .rt{margin-top:0}
+#vista-anio .cbar{padding:0 5vw 14px}
+#vista-anio .cback{background:rgba(255,255,255,.12)}
+/* última tarjeta del carrusel del año: «Mostrar todos» */
+.card.ver-todos{display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,#23232a,#101014);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.card.ver-todos::after{display:none}
+.card.ver-todos .vt-c{display:grid;justify-items:center;gap:8px;padding:12px}
+.card.ver-todos i{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#fff;color:#000}
+.card.ver-todos svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.card.ver-todos b{font-size:16px}
+.card.ver-todos small{font-size:12.5px;color:rgba(255,255,255,.65)}
 .rsub{padding:2px 5vw 0;color:var(--muted);font-size:15px}
-#vista-rec .cvacio{padding:34px 5vw;color:var(--muted);font-size:18px;text-align:center}
+#vista-anio .cvacio,#vista-rec .cvacio{padding:34px 5vw;color:var(--muted);font-size:18px;text-align:center}
 .vped{max-width:460px;text-align:center}
 .vped .vico{width:84px;height:84px;margin:0 auto 22px;border-radius:26px;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14)}
 .vped .vico svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .vped h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em;margin-bottom:10px}
 .vped p{color:var(--muted);font-size:18px;line-height:1.5;margin-bottom:22px}
 .vped .pronto{display:inline-block;padding:9px 18px;border-radius:999px;background:rgba(255,255,255,.12);font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-body.con-q #vista-ped,body.con-q #vista-rec{display:none!important}
+body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!important}
 .dk span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:820px){#dock{width:min(96vw,480px);padding:7px 5px}.dk{font-size:10px;letter-spacing:-.02em;padding:0 2px}}
 @media(max-width:380px){.dk{font-size:9px}}
@@ -1904,6 +1914,13 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
   <div class="grid" id="rec-grid"></div>
   <p class="cvacio" id="rec-vacio" hidden>Aún no hay títulos.</p>
 </section>
+<section id="vista-anio" hidden aria-label="Estrenos del año">
+  <div class="cbar"><a class="cback" id="a-back" href="#" aria-label="Volver">‹ Volver</a></div>
+  <h3 class="rt" id="anio-t">Estrenos del año</h3>
+  <p class="rsub" id="anio-sub"></p>
+  <div class="grid" id="anio-grid"></div>
+  <p class="cvacio" id="anio-vacio" hidden>Aún no hay títulos de este año.</p>
+</section>
 <section id="vista-ped" hidden aria-label="Pedidos">
   <div class="pedw" id="pedw"></div>
 </section>
@@ -2507,6 +2524,8 @@ const tarjetasG = new Map();                  // tarjetas de las filas por géne
 let modo = 'peliculas';                                   // sección que se ve en el inicio: 'peliculas' | 'series'
 const L = () => modo === 'series' ? series : peliculas;
 const ANIO_ACTUAL = new Date().getFullYear();
+/* Año de «Lo más reciente del año»: de enero a julio todavía hay pocos estrenos, así que se sigue mostrando el anterior */
+const ANIO_LISTADO = new Date().getMonth() < 7 ? ANIO_ACTUAL - 1 : ANIO_ACTUAL;
 [peliculas, series].forEach(l => l.forEach((p, i) => { p._i = i; }));                      // posición original = orden en que se subieron
 const esActual = p => +p.anio === ANIO_ACTUAL;
 let ordenPend;
@@ -2553,16 +2572,30 @@ function ordenar() {
   document.getElementById('grid').replaceChildren(...ordenarAlAzar(L()).map(p => tarjetas.get(p)).filter(Boolean));
   pintarPopulares(); pintarGeneros(); pintarRecientesAnio(); compactarGrid();
   if (!document.getElementById('vista-rec').hidden) pintarRecientes();      // llegaron las temporadas: se ajustan las etiquetas
+  if (!document.getElementById('vista-anio').hidden) pintarAnio();
 }
 const fechaCatalogo = p => { const v = p.actualizado || p.creado || p.created_at || p.agregado || p.fecha_subida || p.subida || ''; return Number(v) || Date.parse(v) || 0; };
 function pintarRecientesAnio() {
   const cont = document.getElementById('recientes-anio'), wrap = document.getElementById('recientes-anio-w');
   if (!cont || !wrap) return;
-  const lista = peliculas.filter(p => !p.proximamente && +p.anio === ANIO_ACTUAL).sort((a, b) => fechaCatalogo(b) - fechaCatalogo(a) || b._i - a._i).slice(0, 24);
-  cont.replaceChildren(...lista.map(crearTarjeta));
+  const lista = delAnioListado(peliculas).slice(0, 24);
+  const mas = document.createElement('button'); mas.type = 'button'; mas.className = 'card ver-todos';
+  mas.setAttribute('aria-label', 'Mostrar todos los títulos de ' + ANIO_LISTADO);
+  mas.innerHTML = '<span class="vt-c"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></i><b>Mostrar todos</b><small>Estrenos de ' + ANIO_LISTADO + '</small></span>';
+  mas.onclick = () => irA('anio');
+  cont.replaceChildren(...lista.map(crearTarjeta), mas);
   wrap.hidden = modo === 'series' || !lista.length;
   const nav = wrap.querySelectorAll('.nav');
   if (nav.length === 2) { nav[0].onclick = () => cont.scrollBy({ left: -cont.clientWidth * .8, behavior: 'smooth' }); nav[1].onclick = () => cont.scrollBy({ left: cont.clientWidth * .8, behavior: 'smooth' }); }
+}
+/* Películas (y series) del año que se está mostrando, lo último subido primero */
+function delAnioListado(l) { return l.filter(p => !p.proximamente && +p.anio === ANIO_LISTADO).sort((a, b) => fechaCatalogo(b) - fechaCatalogo(a) || b._i - a._i); }
+function pintarAnio() {
+  const lista = delAnioListado(todas()), pelis = lista.filter(p => p.tipo !== 'serie').length, sers = lista.length - pelis;
+  H('anio-t').textContent = 'Estrenos de ' + ANIO_LISTADO;
+  H('anio-sub').textContent = [pelis && pelis + (pelis === 1 ? ' película' : ' películas'), sers && sers + (sers === 1 ? ' serie' : ' series')].filter(Boolean).join(' y ');
+  H('anio-grid').replaceChildren(...lista.map(tCol));
+  H('anio-vacio').hidden = !!lista.length; H('anio-grid').hidden = !lista.length;
 }
 const slugGen = g => String(g).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 function pintarGeneros() {                           // una fila (carrusel) por género: Acción, Comedia, Terror... armada con los datos de TMDB
@@ -2879,7 +2912,7 @@ let vtOK = false, vtDentro = false, fuenteVT = null, vtFallbackBusy = false;
 function transicionAlternativa(fn, tipo, est, speed) {
   if (reduce || document.hidden || est === 'ninguna' || !vtOK) { fn(); return; }
   if (vtFallbackBusy) { fn(); return; }
-  const ids = ['vista-inicio', 'vista-ped', 'vista-rec', 'vista-col', 'vista-det', 'vista-sec', 'vista-catalogo'];
+  const ids = ['vista-inicio', 'vista-ped', 'vista-rec', 'vista-anio', 'vista-col', 'vista-det', 'vista-sec', 'vista-catalogo'];
   const visibles = () => ids.map(id => document.getElementById(id)).filter(el => el && !el.hidden && el.getClientRects().length);
   const actual = visibles()[0], dur = Math.max(100, Math.round((tipo === 'poster' ? 150 : 130) * 100 / Math.max(50, Math.min(200, Number(speed) || 100))));
   if (!actual || !actual.animate) { fn(); return; }
@@ -4235,7 +4268,7 @@ const RECIENTES_EN_BARRA = true;                      // pon false para quitar "
 H('dk-rec').hidden = !RECIENTES_EN_BARRA;
 const PEDIDOS_EN_BARRA = true;                       // pon false para quitar "Pedidos" de la barra
 H('dk-ped').hidden = !PEDIDOS_EN_BARRA;
-const vistas = { inicio: H('vista-inicio'), ped: H('vista-ped'), rec: H('vista-rec'), descarga: H('vista-descarga'), col: H('vista-col'), det: H('vista-det'), sec: H('vista-sec'), cat: H('vista-catalogo') };
+const vistas = { inicio: H('vista-inicio'), ped: H('vista-ped'), rec: H('vista-rec'), anio: H('vista-anio'), descarga: H('vista-descarga'), col: H('vista-col'), det: H('vista-det'), sec: H('vista-sec'), cat: H('vista-catalogo') };
 let detActual = null, detHist = false, volverY = null;
 const slugDe = p => norm(p.titulo).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 let catalogoBusquedaToken = 0, catalogoBusquedaTimer = 0, catalogoBusquedaAbort = null;
@@ -4415,11 +4448,12 @@ function irA(v, desdeRuta) {                         // v: inicio | series | ped
     document.body.classList.toggle('vista-descarga-activa', v === 'descarga');
     document.body.classList.remove('catmode'); vistas.cat.hidden = true;
     vistas.col.hidden = vistas.det.hidden = vistas.sec.hidden = true; clearInterval(secTimer); detActual = null;
-    vistas.ped.hidden = v !== 'pedidos'; vistas.rec.hidden = v !== 'recientes'; vistas.descarga.hidden = v !== 'descarga';
-    vistas.inicio.hidden = v === 'pedidos' || v === 'recientes';
+    vistas.ped.hidden = v !== 'pedidos'; vistas.rec.hidden = v !== 'recientes'; vistas.anio.hidden = v !== 'anio'; vistas.descarga.hidden = v !== 'descarga';
+    vistas.inicio.hidden = v === 'pedidos' || v === 'recientes' || v === 'anio';
     if (!vistas.inicio.hidden) { ponerModo(v === 'series' ? 'series' : 'peliculas'); auto(); }
-    marcarDock(v);
+    marcarDock(v === 'anio' ? 'inicio' : v);
     if (v === 'recientes') pintarRecientes();
+    if (v === 'anio') pintarAnio();
     if (v !== 'pedidos') cerrarPedPlus(); else pedAvisado = false;
     if (v === 'pedidos') pintarPedidos();
     if (v === 'descarga') pintarDescargas();
@@ -4700,7 +4734,7 @@ function abrirDetalle(slug) {
   detActual = p; clearInterval(timer); clearInterval(cTimer);
   document.body.classList.remove('colmode'); document.body.classList.add('detmode');
   document.body.classList.remove('catmode'); vistas.cat.hidden = true;
-  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.col.hidden = vistas.sec.hidden = true; vistas.det.hidden = false;
+  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.anio.hidden = vistas.col.hidden = vistas.sec.hidden = true; vistas.det.hidden = false;
   pintarDetalle(p); scrollTo(0, 0); programarLuzPagina();
 }
 /* ---------- Series: temporadas y capítulos ---------- */
@@ -6556,7 +6590,7 @@ H('coleccion-panel-dialog').addEventListener('close', () => { if (/^#\/c\/[\w-]+
 function abrirCol(id, viaEnlace, silencio) {
   const c = (typeof COLECCIONES !== 'undefined' && COLECCIONES.find(x => x.id === id)) || generoCol(id);
   if (!c) { history.replaceState(null, '', location.pathname + location.search); cerrarCol(); return; }
-  if (c.panel) { cerrarCol(); vistas.inicio.hidden = false; vistas.ped.hidden = vistas.rec.hidden = vistas.det.hidden = vistas.sec.hidden = vistas.col.hidden = vistas.cat.hidden = true; document.body.classList.remove('detmode','colmode','catmode'); abrirPanelColecciones(c); return; }
+  if (c.panel) { cerrarCol(); vistas.inicio.hidden = false; vistas.ped.hidden = vistas.rec.hidden = vistas.anio.hidden = vistas.det.hidden = vistas.sec.hidden = vistas.col.hidden = vistas.cat.hidden = true; document.body.classList.remove('detmode','colmode','catmode'); abrirPanelColecciones(c); return; }
   colActual = c; colHist = !!viaEnlace; tarjetasCol.clear();
   const lista = pelisDe(c), cro = cronologico(lista); colFirma = firmaCol(c);
   const pop = [...lista.filter(p => p.popular), ...lista.filter(p => !p.popular)].slice(0, POPULARES);
@@ -6575,7 +6609,7 @@ function abrirCol(id, viaEnlace, silencio) {
   H('c-vacio').textContent = c.incluirSeries ? 'Aún no hay títulos en esta colección.' : 'Aún no hay películas en esta colección.';
   H('c-pop').hidden = !lista.length; H('c-rt').hidden = H('c-grid').hidden = !(lista.length || prox.length); H('c-cro').hidden = cro.length < 2; H('c-vacio').hidden = !!(lista.length || prox.length); pintarSubs(c); pintarSeccionesCol(c.id);
   document.body.classList.remove('catmode'); vistas.cat.hidden = true;
-  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.det.hidden = vistas.sec.hidden = true; vistas.col.hidden = false; detActual = null;
+  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.anio.hidden = vistas.det.hidden = vistas.sec.hidden = true; vistas.col.hidden = false; detActual = null;
   document.body.classList.remove('detmode'); marcarDock('inicio');
   if (!silencio) { scrollTo(0, volverY || 0); volverY = null; }
   programarLuzPagina();
@@ -6612,7 +6646,7 @@ function ruta(viaEnlace) {
     if ((m = h.match(/^#\/s\/([\w-]+)$/))) { abrirSec(m[1], viaEnlace); return; }
     if ((m = h.match(/^#\/p\/(.+)$/))) { abrirDetalle(decodeURIComponent(m[1])); return; }
     cerrarCol();
-    irA(h === '#/series' ? 'series' : h === '#/pedidos' ? 'pedidos' : h === '#/recientes' ? 'recientes' : h === '#/descarga' ? 'descarga' : 'inicio', true);
+    irA(h === '#/series' ? 'series' : h === '#/pedidos' ? 'pedidos' : h === '#/recientes' ? 'recientes' : h === '#/anio' ? 'anio' : h === '#/descarga' ? 'descarga' : 'inicio', true);
   }, opc);
 }
 addEventListener('hashchange', () => ruta(true));
@@ -6621,6 +6655,7 @@ const volverDe = e => {
   if (colHist) history.back(); else { history.replaceState(null, '', location.pathname + location.search); ruta(false); }
 };
 H('c-back').addEventListener('click', volverDe);
+H('a-back').addEventListener('click', e => { e.preventDefault(); irA('inicio'); });
 H('s-back').addEventListener('click', volverDe);
 { const cp = H('c-pop'), pasoK = () => H('c-track').clientWidth * .8;
   cp.querySelector('.prev').onclick = () => H('c-track').scrollBy({ left: -pasoK(), behavior: 'smooth' });
@@ -6799,7 +6834,7 @@ function abrirSec(id, viaEnlace, silencio) {
     sec.appendChild(row); box.appendChild(sec);
   });
   document.body.classList.remove('catmode'); vistas.cat.hidden = true;
-  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.det.hidden = vistas.col.hidden = true; v.hidden = false; detActual = null;
+  vistas.inicio.hidden = vistas.ped.hidden = vistas.rec.hidden = vistas.anio.hidden = vistas.det.hidden = vistas.col.hidden = true; v.hidden = false; detActual = null;
   document.body.classList.remove('detmode'); document.body.classList.add('colmode'); marcarDock('inicio');
   if (!silencio) scrollTo(0, 0);
   programarLuzPagina();
