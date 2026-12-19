@@ -11,6 +11,14 @@ const PRUEBA_DIAS = 0;
 const DIA = 86400000;
 const PLANES_OK = ['gratis', 'basico', 'plus', 'pedidos', 'distribuidor'];
 const PLANES_CON_PEDIDOS = ['plus', 'pedidos', 'distribuidor'];
+/* Plan Plus: solicitudes por mes (se reinician el día 1, hora de Ciudad de México = UTC-6). Distribuidores y «por pedido» no usan este cupo. */
+const CUPO_PLUS = { movie: 5, tv: 2 };
+function cupoPlus(acc, mios) {
+  if (acc.plan !== 'plus') return null;
+  const ahora = new Date(Date.now() - 6 * 36e5), inicio = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), 1, 6), sig = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() + 1, 1, 6);
+  const usados = t => mios.filter(x => x.tipo === t && x.estado !== 'rechazado' && Number(x.creado) >= inicio).length;
+  return { peliculas: { usados: Math.min(usados('movie'), CUPO_PLUS.movie), max: CUPO_PLUS.movie }, series: { usados: Math.min(usados('tv'), CUPO_PLUS.tv), max: CUPO_PLUS.tv }, renueva: sig };
+}
 const PLANES_SIN_VENCE = ['gratis', 'distribuidor'];          // planes cuyo tiempo nunca se acaba (no usan días)
 const SIN_FIN = 4102444800000;                                // 1 de enero de 2100: fecha "infinita" que se guarda en vence
 const ANUNCIOS_MAX = 10;
@@ -1309,7 +1317,8 @@ async function manejar({ request, env, params, waitUntil }) {
     const correo = await correoDeSesion(request, db);
     if (!correo) return json({ error: 'Sin sesión.' }, 401);
     const mios = (await pedidosDe(db, correo)).slice(0, 100);
-    return json({ pedidos: mios, lista: await listaDe(db, correo) });
+    const acc = await accesoDe(db, correo), cupo = cupoPlus(acc, await pedidosDe(db, correo));
+    return json({ pedidos: mios, lista: await listaDe(db, correo), ...(cupo ? { cupo } : {}) });
   }
   if (accion === 'pedir' && esPost) {
     const correo = await correoDeSesion(request, db);
@@ -1340,6 +1349,11 @@ async function manejar({ request, env, params, waitUntil }) {
 
     const mios = await pedidosDe(db, correo);
     if (mios.some(x => x.tmdb === tmdb && x.tipo === tipo && x.estado !== 'rechazado')) return json({ error: 'Ya hiciste este pedido.' }, 409);
+    const cupo = !porVales ? cupoPlus(acc, mios) : null;
+    if (cupo) {
+      const c = tipo === 'tv' ? cupo.series : cupo.peliculas;
+      if (c.usados >= c.max) return json({ error: tipo === 'tv' ? 'Ya usaste tus ' + c.max + ' solicitudes de series de este mes. Se renuevan el día 1.' : 'Ya usaste tus ' + c.max + ' solicitudes de películas de este mes. Se renuevan el día 1.', cupo }, 429);
+    }
     if (mios.filter(x => x.estado === 'pendiente').length >= 10) return json({ error: 'Tienes 10 pedidos pendientes. Espera a que se cumplan algunos.' }, 429);
 
     const id = Date.now().toString(36) + b64url(crypto.getRandomValues(new Uint8Array(4)));
@@ -1355,7 +1369,7 @@ async function manejar({ request, env, params, waitUntil }) {
       if (waitUntil) waitUntil(pa);
     }
     const vales = porVales ? (await accesoDe(db, correo)).vales : undefined;
-    return json({ pedido: ped, ...(porVales ? { vales } : {}) });
+    return json({ pedido: ped, ...(porVales ? { vales } : {}), ...(cupo ? { cupo: cupoPlus(acc, [ped, ...mios]) } : {}) });
   }
 
   /* ---- ads.txt y app-ads.txt (los pide Google para los anuncios) ---- */

@@ -878,6 +878,16 @@ html[data-vte="subir"]::view-transition-old(root){animation:vte-s-o var(--vt-out
 .vped .vico svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .vped h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em;margin-bottom:10px}
 .vped p{color:var(--muted);font-size:18px;line-height:1.5;margin-bottom:22px}
+/* Recuadro de bienvenida y solicitudes disponibles (plan Plus) */
+.pd-cupo{max-width:560px;margin:4px auto 18px;padding:16px 18px;border-radius:20px;background:rgba(10,10,12,.96);border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 36px rgba(0,0,0,.45);text-align:left}
+.pd-cupo b{display:block;font-size:15px;line-height:1.35}
+.pd-cupo .cu-f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.pd-cupo .cu-i{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.08)}
+.pd-cupo .cu-n{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;line-height:1}
+.pd-cupo .cu-n::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--punto,#30d158);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto,#30d158) 28%,transparent),0 0 10px var(--punto,#30d158)}
+.pd-cupo .cu-i.agotado{--punto:#ff453a}
+.pd-cupo small{display:block;margin-top:5px;font-size:12.5px;color:rgba(255,255,255,.66)}
+.pd-cupo .cu-r{margin-top:10px;font-size:12px;color:rgba(255,255,255,.55)}
 .vped .pronto{display:inline-block;padding:9px 18px;border-radius:999px;background:rgba(255,255,255,.12);font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!important}
 .dk span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
@@ -966,16 +976,16 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 .card .rnov-temporada{--punto:#ff9f0a}
 .card .rnov-todas{--punto:#ff453a}
 /* Aviso flotante que señala el botón Recientes cuando hay algo nuevo */
-:is(#aviso-rec,#aviso-pa){position:fixed;z-index:80;width:max-content;max-width:min(290px,calc(100vw - 24px));display:flex;align-items:flex-start;gap:11px;padding:12px 10px 12px 15px;border-radius:18px;background:rgba(9,9,11,.98);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.2);box-shadow:0 14px 36px rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:0;transform:translateY(var(--de,8px)) scale(.96);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.3)}
-:is(#aviso-rec,#aviso-pa).on{opacity:1;transform:none}
-:is(#aviso-rec,#aviso-pa)::after{content:"";position:absolute;left:var(--flecha,50%);width:12px;height:12px;margin-left:-6px;background:rgb(9,9,11);border:solid rgba(255,255,255,.2);transform:rotate(45deg)}
-:is(#aviso-rec,#aviso-pa).arriba::after{bottom:-7px;border-width:0 1px 1px 0}
-:is(#aviso-rec,#aviso-pa).abajo{--de:-8px}
-:is(#aviso-rec,#aviso-pa).abajo::after{top:-7px;border-width:1px 0 0 1px}
-:is(#aviso-rec,#aviso-pa) .av-p{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--punto,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto,#fff) 28%,transparent),0 0 10px var(--punto,#fff)}
-:is(#aviso-rec,#aviso-pa) b{display:block;font-size:14px;line-height:1.3}
-:is(#aviso-rec,#aviso-pa) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
-:is(#aviso-rec,#aviso-pa) button{flex:none;border:0;background:none;color:rgba(255,255,255,.55);font-size:13px;padding:2px 5px;cursor:pointer}
+:is(#aviso-rec,#aviso-pa,#aviso-comp){position:fixed;z-index:80;width:max-content;max-width:min(290px,calc(100vw - 24px));display:flex;align-items:flex-start;gap:11px;padding:12px 10px 12px 15px;border-radius:18px;background:rgba(9,9,11,.98);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.2);box-shadow:0 14px 36px rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:0;transform:translateY(var(--de,8px)) scale(.96);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.3)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp).on{opacity:1;transform:none}
+:is(#aviso-rec,#aviso-pa,#aviso-comp)::after{content:"";position:absolute;left:var(--flecha,50%);width:12px;height:12px;margin-left:-6px;background:rgb(9,9,11);border:solid rgba(255,255,255,.2);transform:rotate(45deg)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp).arriba::after{bottom:-7px;border-width:0 1px 1px 0}
+:is(#aviso-rec,#aviso-pa,#aviso-comp).abajo{--de:-8px}
+:is(#aviso-rec,#aviso-pa,#aviso-comp).abajo::after{top:-7px;border-width:1px 0 0 1px}
+:is(#aviso-rec,#aviso-pa,#aviso-comp) .av-p{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--punto,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto,#fff) 28%,transparent),0 0 10px var(--punto,#fff)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp) b{display:block;font-size:14px;line-height:1.3}
+:is(#aviso-rec,#aviso-pa,#aviso-comp) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp) button{flex:none;border:0;background:none;color:rgba(255,255,255,.55);font-size:13px;padding:2px 5px;cursor:pointer}
 /* Aviso de sesión cerrada porque la cuenta se abrió en otro dispositivo */
 #aviso-ses{width:min(340px,calc(100vw - 40px));margin:auto;padding:24px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.2);background:rgb(14,14,17);color:#fff;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.7)}
 #aviso-ses::backdrop{background:rgba(0,0,0,.65)}
@@ -984,10 +994,12 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #aviso-ses button{display:block;width:100%;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;cursor:pointer}
 #aviso-ses .av-si{background:#fff;color:#000}
 #aviso-ses .av-no{margin-top:6px;background:none;color:rgba(255,255,255,.65);font-weight:600}
-@media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa){transition:opacity .2s;transform:none}}
+@media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa,#aviso-comp){transition:opacity .2s;transform:none}}
 /* en el reproductor va dentro de #player, para girar junto con él en vertical */
 #aviso-pa{position:absolute;z-index:30;cursor:default}
 #aviso-pa small{-webkit-line-clamp:4}
+#aviso-comp small{-webkit-line-clamp:4}
+#aviso-comp .av-go{display:inline-block;margin-top:10px;border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#000;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media(max-width:620px){.card .rnov{top:6px;left:6px;max-width:calc(100% - 12px);gap:6px;padding:4px 8px 4px 7px;font-size:10px}.card .rnov::before{width:8px;height:8px}}
 .card .ins{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1.2;text-shadow:none;pointer-events:none}
 #gen:empty{display:none}
@@ -4534,7 +4546,7 @@ document.querySelectorAll('#dock .dk[data-v]').forEach(b => b.addEventListener('
     caja.style.setProperty('--flecha', Math.max(18, Math.min(medio - x, w - 18)) + 'px');
   }
   function mostrar() {
-    if (location.hash === '#/recientes') return;
+    if (tokenCompartido || location.hash === '#/recientes') return;        // en un enlace compartido no hay Recientes
     const desde = Math.max(visto(), Date.now() - NOVEDAD_DIAS * 864e5);
     const nuevos = todas().filter(p => p.link && !p.proximamente && fechaNueva(p) > desde).sort((a, b) => fechaNueva(b) - fechaNueva(a));
     if (!nuevos.length) return;
@@ -6218,9 +6230,19 @@ async function pintarPedidos() {
   const msg = el('p', 'pd-msg'); msg.hidden = true;
   const res = el('div', 'pd-res'); res.hidden = true;
   const mio = el('div');
-  w.replaceChildren(cab, sub, bus, msg, res, mio);
+  const caja = el('div', 'pd-cupo'); caja.hidden = true;
+  w.replaceChildren(cab, sub, caja, bus, msg, res, mio);
 
   let mios = { pedidos: [] };
+  function pintarCupo(c) {                       // solo el plan Plus tiene cupo mensual
+    if (!c || soloLista() || porVales()) { caja.hidden = true; return; }
+    mios.cupo = c;
+    const fila = (n, s, p) => { const r = Math.max(0, p.max - p.usados), d = el('div', 'cu-i' + (r ? '' : ' agotado')); d.append(el('span', 'cu-n', String(r)), el('small', '', (r === 1 ? s[0] : s[1]) + ' de ' + p.max)); return d; };
+    const f = el('div', 'cu-f'); f.append(fila(0, ['película disponible', 'películas disponibles'], c.peliculas), fila(0, ['serie disponible', 'series disponibles'], c.series));
+    const mes = new Date(c.renueva).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' });
+    caja.replaceChildren(el('b', '', 'Aquí podrás solicitar tus películas o series.'), f, el('p', 'cu-r', 'Solicitudes disponibles este mes · se renuevan el ' + mes));
+    caja.hidden = false;
+  }
   const aviso = (t, err) => { msg.textContent = t; msg.className = 'pd-msg' + (err ? ' e' : ''); msg.hidden = !t; };
   const hecho = (id, tipo) => mios.pedidos.find(x => x.tmdb === id && x.tipo === tipo && x.estado !== 'rechazado');
   const enBiblioteca = (id, tipo) => todas().find(p => p.tmdb && Number(p.tmdb) === id && (p.tipo === 'serie') === (tipo === 'tv'));
@@ -6259,7 +6281,7 @@ async function pintarPedidos() {
     mio.replaceChildren(...out);
   }
   pintarMio();
-  api('usuario/pedidos').then(j => { if (j && j.pedidos) { mios = j; if (j.lista) { U.lista = j.lista; marcarCandados(); } pintarMio(); } }).catch(() => {});
+  api('usuario/pedidos').then(j => { if (j && j.pedidos) { mios = j; if (j.lista) { U.lista = j.lista; marcarCandados(); } pintarMio(); pintarCupo(j.cupo); } }).catch(() => {});
 
   async function pedir(r, btn, bib) {          // bib: la película ya está en la biblioteca -> se agrega sola a la cuenta
     if (porVales() && !(bib && enLista(bib)) && !confirm('¿Canjear tu código por "' + (r.title || r.name) + '"? Se usa 1 de tus películas.')) return;
@@ -6274,9 +6296,9 @@ async function pintarPedidos() {
       }
       if (j.pedido) {
         if (porVales()) { HAPT.tocar('marcado'); pintarPedidos(); return; }       // se actualiza el contador de películas
-        mios.pedidos.unshift(j.pedido); btn.textContent = 'Pedido ✓'; HAPT.tocar('marcado'); pintarMio(); return;
+        mios.pedidos.unshift(j.pedido); btn.textContent = 'Pedido ✓'; HAPT.tocar('marcado'); pintarMio(); pintarCupo(j.cupo); return;
       }
-      aviso(j.error || 'No se pudo enviar el pedido.', true);
+      aviso(j.error || 'No se pudo enviar el pedido.', true); if (j.cupo) pintarCupo(j.cupo);
     } catch (x) { aviso(uError(x), true); }
     btn.disabled = false; btn.textContent = porVales() ? (bib ? 'Canjear y ver' : 'Canjear') : (bib ? 'Agregar y ver' : 'Pedir');
   }
@@ -6355,6 +6377,46 @@ function avisarOtroDispositivo() {
   d.addEventListener('close', () => d.remove());
   document.body.appendChild(d); d.showModal();
 }
+/* ---------- Enlace compartido de un solo título, sin cuenta: globo que invita a explorar el resto de la biblioteca ----------
+   Sale una vez por enlace en cada dispositivo, después de ver un momento el título. Se quita al tocar en otro lado o en la ✕. */
+(function () {
+  if (!tokenCompartido) return;
+  const CLAVE = 'bbaviso-comp:' + tokenCompartido;
+  const yaVisto = () => { try { return !!localStorage.getItem(CLAVE); } catch (e) { return false; } };
+  let caja = null, intentos = 0, base = null;
+  const boton = () => document.querySelector('#dock .dk[data-v="inicio"]');
+  function cerrar() {
+    if (!caja) return;
+    try { localStorage.setItem(CLAVE, '1'); } catch (e) {}
+    const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
+    document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
+  }
+  const fuera = e => { if (caja && !caja.contains(e.target)) cerrar(); };
+  function colocar() {
+    const b = boton(); if (!caja || !b) return;
+    const r = b.getBoundingClientRect(), w = caja.offsetWidth, medio = r.left + r.width / 2;
+    const x = Math.max(12, Math.min(medio - w / 2, document.documentElement.clientWidth - w - 12));
+    const arriba = r.top > innerHeight / 2, on = caja.className.includes(' on') ? ' on' : '';
+    caja.className = (arriba ? 'arriba' : 'abajo') + on; caja.style.left = x + 'px'; caja.style.top = (arriba ? r.top - caja.offsetHeight - 16 : r.bottom + 16) + 'px';
+    caja.style.setProperty('--flecha', Math.max(18, Math.min(medio - x, w - 18)) + 'px');
+  }
+  function mostrar() {
+    if (caja || yaVisto() || !vistaCompartida || vistaCompartida.tipo !== 'titulo' || enlaceCompartidoRevocado || U.correo) return;
+    const b = boton(); if (!b) return;
+    const r = b.getBoundingClientRect(), encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!b.contains(encima) || !H('player').hidden || !vistas.det || vistas.det.hidden) { if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
+    caja = document.createElement('div'); caja.id = 'aviso-comp'; caja.setAttribute('role', 'status');
+    caja.innerHTML = '<span class="av-p" aria-hidden="true"></span><div><b>Hay mucho más por ver</b><small>Echa un ojo al resto de la biblioteca de películas y series.</small><button type="button" class="av-go">Explorar la biblioteca</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
+    caja.style.setProperty('--punto', '#0a84ff');
+    caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem(CLAVE, '1'); } catch (x) {} location.href = location.pathname; });
+    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(); });
+    caja.addEventListener('click', e => { if (!e.target.closest('button')) { cerrar(); } });
+    document.body.appendChild(caja); colocar(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!caja) return; colocar(); caja.classList.add('on'); }));
+    document.addEventListener('click', fuera, true); window.addEventListener('resize', colocar);
+  }
+  const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 3500); };
+  esperar();
+})();
 /* Al volver a la app se revisa si la sesión sigue aquí (sin interrumpir un video que esté abierto). */
 let revisadaEn = Date.now();
 document.addEventListener('visibilitychange', async () => {
