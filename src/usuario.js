@@ -421,7 +421,30 @@ async function sumarIntento(db, clave, segundos) {
 }
 const borrarIntentos = (db, clave) => db.prepare('DELETE FROM intentos WHERE clave = ?1').bind(clave).run();
 
-/* ---- Sesiones y límite de pantallas simultáneas ---- */
+/* ---- Reproducción simultánea ----
+   Se puede tener la sesión abierta en todos los equipos que se quiera; lo que se limita es cuántos videos se reproducen AL MISMO TIEMPO:
+   1 en el plan básico, 3 en Plus y distribuidor. Cada reproductor abierto manda un latido; si no llega en PANTALLA_VIVA ms, su lugar se libera. */
+const PANTALLA_VIVA = 75000;
+let pantallasListo = null;
+function asegurarPantallas(db) {
+  if (!pantallasListo) pantallasListo = db.prepare('CREATE TABLE IF NOT EXISTS pantallas_activas (correo TEXT NOT NULL, id TEXT NOT NULL, latido INTEGER NOT NULL, PRIMARY KEY (correo, id)) WITHOUT ROWID').run().catch(e => { pantallasListo = null; throw e; });
+  return pantallasListo;
+}
+const limitePantallas = acceso => ['plus', 'distribuidor'].includes(acceso.plan) ? 3 : 1;
+async function pantallaPermitida(db, correo, id, acceso) {
+  await asegurarPantallas(db);
+  const ahora = Date.now(), vivas = ahora - PANTALLA_VIVA;
+  const ya = await db.prepare('SELECT 1 AS x FROM pantallas_activas WHERE correo = ?1 AND id = ?2 AND latido > ?3').bind(correo, id, vivas).first();
+  if (!ya) {
+    const otras = await db.prepare('SELECT COUNT(*) AS n FROM pantallas_activas WHERE correo = ?1 AND id != ?2 AND latido > ?3').bind(correo, id, vivas).first();
+    if (Number(otras && otras.n) >= limitePantallas(acceso)) return false;
+  }
+  await db.prepare('INSERT INTO pantallas_activas (correo, id, latido) VALUES (?1, ?2, ?3) ON CONFLICT(correo, id) DO UPDATE SET latido = ?3').bind(correo, id, ahora).run();
+  if (Math.random() < 0.02) await db.prepare('DELETE FROM pantallas_activas WHERE latido < ?1').bind(ahora - 3600000).run();
+  return true;
+}
+
+/* ---- Sesiones ---- */
 /* Sesiones cerradas porque la cuenta se abrió en otro dispositivo: así la página puede explicar el motivo. La tabla se crea sola. */
 let reemplazadasListo = null;
 function asegurarReemplazadas(db) {
@@ -432,7 +455,7 @@ async function crearSesion(db, correo) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const ahora = Date.now();
   const acceso = await accesoDe(db, correo);
-  const limite = ['plus', 'distribuidor'].includes(acceso.plan) ? 3 : 1;
+  const limite = 25;                                       // las sesiones no se limitan por dispositivo (el límite es la reproducción simultánea); el tope solo evita acumular basura
   await asegurarReemplazadas(db);
   await db.batch([
     db.prepare('INSERT INTO sesiones (token, correo, creado, expira) VALUES (?1, ?2, ?3, ?4)').bind(token, correo, ahora, ahora + SESION_DIAS * DIA),
@@ -1219,6 +1242,20 @@ async function manejar({ request, env, params, waitUntil }) {
   }
 
   /* ---- Cerrar sesión ---- */
+  if (accion === 'latido' && esPost) {
+    const id = String(cuerpo.id || '').toLowerCase();
+    if (!/^[a-f0-9]{16,64}$/.test(id)) return json({ error: 'Identificador no válido.' }, 400);
+    const correo = await correoDeSesion(request, db);
+    if (!correo) return json({ ok: true });                       // sin cuenta no hay límite que aplicar
+    if (cuerpo.op === 'fin') { await asegurarPantallas(db); await db.prepare('DELETE FROM pantallas_activas WHERE correo = ?1 AND id = ?2').bind(correo, id).run(); return json({ ok: true }); }
+    const acceso = await accesoDe(db, correo);
+    if (!(await pantallaPermitida(db, correo, id, acceso))) {
+      const n = limitePantallas(acceso);
+      return json({ error: 'limite_pantallas', limite: n, mensaje: n === 1 ? 'Tu cuenta ya está reproduciendo un video en otro dispositivo. Tu plan permite 1 reproducción a la vez.' : 'Tu cuenta ya está reproduciendo ' + n + ' videos al mismo tiempo en otros dispositivos. Tu plan permite ' + n + ' a la vez.' }, 409);
+    }
+    return json({ ok: true });
+  }
+
   if (accion === 'salir' && esPost) {
     for (const t of tokensDe(request)) await db.prepare('DELETE FROM sesiones WHERE token = ?1').bind(t).run();
     return json({ ok: true }, 200, { 'Set-Cookie': cookieSesion('', 0) });

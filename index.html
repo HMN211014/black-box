@@ -3312,7 +3312,36 @@ function iniciar(p, url, sinHist) {
   else cargar(url);
   if (!sinHist) history.pushState({player: 1}, '');
   showC(); horizontal();
+  pantallaIniciar();
 }
+/* Reproducción simultánea: la sesión puede estar abierta en varios equipos; el plan limita cuántos videos suenan a la vez.
+   Cada reproductor abierto avisa al servidor (latido) mientras reproduce; si el servidor dice que ya no hay lugar, se detiene. */
+let pantallaId = '', pantallaT = 0;
+const pantallaViva = () => !pl.hidden && (pl.classList.contains('drive') || !V.paused);
+function pantallaAviso(texto) {
+  const d = document.createElement('dialog'); d.id = 'aviso-ses'; d.setAttribute('aria-labelledby', 'aviso-ses-t');
+  d.innerHTML = '<h2 id="aviso-ses-t">Demasiadas reproducciones a la vez</h2><p></p><button type="button" class="av-si">Entendido</button>';
+  d.querySelector('p').textContent = texto || 'Tu plan permite pocas reproducciones simultáneas. Cierra el video en otro dispositivo para ver este.';
+  d.querySelector('button').onclick = () => d.close(); d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); try { d.showModal(); } catch (e) { d.remove(); }
+}
+async function pantallaLatido(op) {
+  if (!U.correo || !pantallaId) return true;
+  try {
+    const r = await fetch('/api/usuario/latido', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(tokenGuardado() ? { Authorization: 'Bearer ' + tokenGuardado() } : {}) }, keepalive: true, body: JSON.stringify({ id: pantallaId, op }) });
+    if (r.status === 409) { const j = await r.json().catch(() => ({})); if (j.error === 'limite_pantallas') { if (op !== 'fin' && !pl.hidden) { cerrarPlayer(); pantallaAviso(j.mensaje); } return false; } }
+  } catch (e) {}                                             // sin red no se bloquea la reproducción
+  return true;
+}
+function pantallaIniciar() {
+  clearInterval(pantallaT); if (!U.correo) { pantallaId = ''; return; }
+  pantallaId = (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0, 32);
+  pantallaLatido('iniciar');
+  pantallaT = setInterval(() => { if (pantallaViva()) pantallaLatido('latido'); }, 25000);
+}
+function pantallaFin() { clearInterval(pantallaT); if (pantallaId) { pantallaLatido('fin'); pantallaId = ''; } }
+V.addEventListener('playing', () => { if (pantallaId && !pl.hidden) pantallaLatido('latido'); });      // al reanudar tras una pausa larga se vuelve a pedir lugar
+addEventListener('pagehide', () => { if (pantallaId) pantallaLatido('fin'); });
 function reproducir(p) {                               // el acceso lo da la cuenta: sin cuenta vigente se muestran los planes
   if (!p.link) return;
   if (dlg.open) dlg.close();
@@ -3436,6 +3465,7 @@ aplicarFit();
 
 function cerrarPlayer(desdePop) {
   if (pl.hidden) return;
+  pantallaFin();
   limpiarSugerencia();
   guardar(true); actualP = null;
   actualEp = null; pl.classList.remove('serie'); ocultarNxt();
@@ -6371,7 +6401,7 @@ window.addEventListener('online', reintentarSesion);
 function avisarOtroDispositivo() {
   if (document.getElementById('aviso-ses')) return;
   const d = document.createElement('dialog'); d.id = 'aviso-ses'; d.setAttribute('aria-labelledby', 'aviso-ses-t');
-  d.innerHTML = '<h2 id="aviso-ses-t">Tu cuenta se abrió en otro dispositivo</h2><p>Por eso se cerró la sesión aquí. Si vuelves a entrar, se cerrará la sesión más antigua.</p><button type="button" class="av-si">Iniciar sesión</button><button type="button" class="av-no">Ahora no</button>';
+  d.innerHTML = '<h2 id="aviso-ses-t">Tu cuenta se abrió en otro dispositivo</h2><p>Por eso se cerró la sesión aquí. Puedes volver a iniciar sesión.</p><button type="button" class="av-si">Iniciar sesión</button><button type="button" class="av-no">Ahora no</button>';
   d.querySelector('.av-si').onclick = () => { d.close(); if (accesoActivo()) { explorando = false; mostrarAcceso(); } else abrirAjustes(); };
   d.querySelector('.av-no').onclick = () => d.close();
   d.addEventListener('close', () => d.remove());
