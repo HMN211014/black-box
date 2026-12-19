@@ -999,6 +999,8 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #aviso-pa{position:absolute;z-index:30;cursor:default}
 #aviso-pa small{-webkit-line-clamp:4}
 #aviso-comp small{-webkit-line-clamp:4}
+#aviso-comp.centro::after{display:none}
+#aviso-comp.centro{--de:12px}
 #aviso-comp .av-go{display:inline-block;margin-top:10px;border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#000;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media(max-width:620px){.card .rnov{top:6px;left:6px;max-width:calc(100% - 12px);gap:6px;padding:4px 8px 4px 7px;font-size:10px}.card .rnov::before{width:8px;height:8px}}
 .card .ins{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1.2;text-shadow:none;pointer-events:none}
@@ -5386,7 +5388,11 @@ const porVales = () => ACCESO_POR_CUENTA && U.servicio === true && !!U.acceso &&
 const soloLista = () => ACCESO_POR_CUENTA && U.servicio === true && ((uVigente() && U.acceso.plan === 'pedidos') || porVales());   // plan "Películas por pedido": solo reproduce lo de su lista
 const enLista = p => (U.lista || []).some(x => (x.t && x.t === p.titulo) || (x.id && p.tmdb && Number(x.id) === Number(p.tmdb)));
 const cuentaOk = p => ACCESO_POR_CUENTA && U.servicio === true && (soloLista() ? enLista(p) : uVigente());
-const puedeVer = p => (vistaCompartida && permiteVistaCompartida(p)) || !ACCESO_POR_CUENTA || U.servicio !== true || cuentaOk(p);   // el enlace habilita solo su colección o serie
+/* Prueba de 1 día: quien abre el enlace de una película o serie sin cuenta puede ver toda la biblioteca un día (sin pedidos). Una por navegador. */
+let pruebaHasta = 0;
+try { const o = JSON.parse(localStorage.getItem('bbprueba')); if (o && o.token && o.hasta > Date.now()) pruebaHasta = o.hasta; } catch (e) {}
+const pruebaActiva = () => ACCESO_POR_CUENTA && !U.correo && pruebaHasta > Date.now();
+const puedeVer = p => (vistaCompartida && permiteVistaCompartida(p)) || !ACCESO_POR_CUENTA || U.servicio !== true || cuentaOk(p) || pruebaActiva();   // el enlace habilita solo su colección o serie
 window.bbCand = p => soloLista() && !enLista(p);                              // ¿lleva candado en la biblioteca?
 function marcarCandados() {
   [tarjetas, tarjetasC].forEach(m => m.forEach((b, p) => b.classList.toggle('lk', !!window.bbCand(p))));
@@ -5631,8 +5637,26 @@ async function iniciarEnlaceCompartido() {
     const datos = await validarEnlaceCompartido('abrir');
     vistaCompartida = datos.tipo === 'catalogo' ? { tipo: 'catalogo' } : datos.tipo === 'coleccion' ? { tipo: 'coleccion', id: datos.destino } : { tipo: 'titulo', id: datos.destino, tipoTitulo: datos.tipo };
     explorando = true; enlaceCompartidoListo = true; ruta(false);
+    if (datos.prueba) {                                  // un día completo por navegador: si ya usó otro enlace, no se renueva
+      let o = null; try { o = JSON.parse(localStorage.getItem('bbprueba')); } catch (e) {}
+      if (!o || !o.token || o.token === tokenCompartido) {
+        const hasta = Date.now() + Number(datos.prueba.restante || 0);
+        try { localStorage.setItem('bbprueba', JSON.stringify({ token: tokenCompartido, hasta })); } catch (e) {}
+        pruebaHasta = hasta; document.dispatchEvent(new Event('bb-prueba'));
+      }
+    }
   } catch (e) { mostrarEnlaceDenegado(); }
 }
+/* Fuera del enlace (por ejemplo en la biblioteca) la prueba se confirma con el servidor: si el enlace se revocó, se acaba. */
+(async function () {
+  if (tokenCompartido || !pruebaActiva()) return;
+  try {
+    const o = JSON.parse(localStorage.getItem('bbprueba')); const d = localStorage.getItem('bb_share_device:' + o.token);
+    const r = await fetch('/api/usuario/compartido', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'prueba', token: o.token, dispositivo: d }) });
+    if (r.status === 404 || r.status === 410) pruebaHasta = 0;
+    else if (r.ok) { const j = await r.json(); pruebaHasta = Date.now() + Number(j.restante || 0); }
+  } catch (e) {}                                        // sin conexión se respeta lo guardado
+})();
 setInterval(async () => {
   if (!tokenCompartido || !enlaceCompartidoListo || enlaceCompartidoRevocado) return;
   try { await validarEnlaceCompartido('validar'); }
@@ -5689,7 +5713,7 @@ function ocultarAcceso() {
   acTimer = setTimeout(() => { a.classList.remove('on', 'fuera', 'esperando'); document.documentElement.classList.remove('acceso-app'); }, 420);
 }
 function decidirAcceso() {                                  // con sesión (o sin servidor de cuentas) se entra directo; si no, se pide iniciar sesión o explorar
-  if (!accesoActivo() || U.correo || U.servicio !== true || explorando) ocultarAcceso(); else mostrarAcceso();
+  if (!accesoActivo() || U.correo || U.servicio !== true || explorando || pruebaActiva()) ocultarAcceso(); else mostrarAcceso();
 }
 H('ac-exp').onclick = () => { explorando = true; ocultarAcceso(); };
 H('ac-exp').addEventListener('mousedown', e => e.preventDefault());          // igual: tocar Explorar no cierra el teclado antes de tiempo
@@ -6407,44 +6431,58 @@ function avisarOtroDispositivo() {
   d.addEventListener('close', () => d.remove());
   document.body.appendChild(d); d.showModal();
 }
-/* ---------- Enlace compartido de un solo título, sin cuenta: globo que invita a explorar el resto de la biblioteca ----------
-   Sale una vez por enlace en cada dispositivo, después de ver un momento el título. Se quita al tocar en otro lado o en la ✕. */
+/* ---------- Enlace compartido de un solo título, sin cuenta: dos globos ----------
+   1) «¡Gracias por tu compra!»  2) apunta a Películas y explica el día de acceso completo (sin películas por pedido).
+   Cada paso sale una vez por enlace en cada dispositivo. Se quitan al tocar en otro lado o con la ✕ / el botón. */
 (function () {
   if (!tokenCompartido) return;
   const CLAVE = 'bbaviso-comp:' + tokenCompartido;
-  const yaVisto = () => { try { return !!localStorage.getItem(CLAVE); } catch (e) { return false; } };
-  let caja = null, intentos = 0, base = null;
+  const paso = () => { try { return localStorage.getItem(CLAVE) || ''; } catch (e) { return ''; } };    // '' = nada visto · 'g' = gracias visto · cualquier otro = terminado
+  const guardar = v => { try { localStorage.setItem(CLAVE, v); } catch (e) {} };
+  let caja = null, intentos = 0, actual = '';
   const boton = () => document.querySelector('#dock .dk[data-v="inicio"]');
-  function cerrar() {
+  function cerrar(siguiente) {
     if (!caja) return;
-    try { localStorage.setItem(CLAVE, '1'); } catch (e) {}
+    guardar(actual === 'g' ? 'g' : 'f');
     const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
     document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
+    if (siguiente !== false && actual === 'g') setTimeout(mostrar, 700);
   }
   const fuera = e => { if (caja && !caja.contains(e.target)) cerrar(); };
   function colocar() {
-    const b = boton(); if (!caja || !b) return;
-    const r = b.getBoundingClientRect(), w = caja.offsetWidth, medio = r.left + r.width / 2;
-    const x = Math.max(12, Math.min(medio - w / 2, document.documentElement.clientWidth - w - 12));
-    const arriba = r.top > innerHeight / 2, on = caja.className.includes(' on') ? ' on' : '';
+    if (!caja) return;
+    const ancho = document.documentElement.clientWidth, w = caja.offsetWidth, on = caja.className.includes(' on') ? ' on' : '';
+    if (actual === 'g') {                              // gracias: centrado, sin flecha
+      caja.className = 'centro' + on; caja.style.left = Math.max(12, (ancho - w) / 2) + 'px'; caja.style.top = Math.max(90, innerHeight * .3) + 'px'; return;
+    }
+    const b = boton(); if (!b) return;
+    const r = b.getBoundingClientRect(), medio = r.left + r.width / 2, x = Math.max(12, Math.min(medio - w / 2, ancho - w - 12));
+    const arriba = r.top > innerHeight / 2;
     caja.className = (arriba ? 'arriba' : 'abajo') + on; caja.style.left = x + 'px'; caja.style.top = (arriba ? r.top - caja.offsetHeight - 16 : r.bottom + 16) + 'px';
     caja.style.setProperty('--flecha', Math.max(18, Math.min(medio - x, w - 18)) + 'px');
   }
+  const hasta = () => { try { return new Date(pruebaHasta).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   function mostrar() {
-    if (caja || yaVisto() || !vistaCompartida || vistaCompartida.tipo !== 'titulo' || enlaceCompartidoRevocado || U.correo) return;
+    const p = paso(); if (caja || p === 'f' || p === '1' || enlaceCompartidoRevocado || U.correo) return;
+    if (!vistaCompartida || !pruebaActiva()) { if (++intentos < 8) setTimeout(mostrar, 1500); return; }      // la apertura del enlace todavía se está registrando
+    if (vistaCompartida.tipo !== 'titulo') return;
+    actual = p === 'g' ? 'p' : 'g';
     const b = boton(); if (!b) return;
     const r = b.getBoundingClientRect(), encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!b.contains(encima) || !H('player').hidden || !vistas.det || vistas.det.hidden) { if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
+    if (!b.contains(encima) || !H('player').hidden || !vistas.det || vistas.det.hidden) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
     caja = document.createElement('div'); caja.id = 'aviso-comp'; caja.setAttribute('role', 'status');
-    caja.innerHTML = '<span class="av-p" aria-hidden="true"></span><div><b>Hay mucho más por ver</b><small>Echa un ojo al resto de la biblioteca de películas y series.</small><button type="button" class="av-go">Explorar la biblioteca</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
-    caja.style.setProperty('--punto', '#0a84ff');
-    caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); try { localStorage.setItem(CLAVE, '1'); } catch (x) {} location.href = location.pathname; });
-    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(); });
-    caja.addEventListener('click', e => { if (!e.target.closest('button')) { cerrar(); } });
+    caja.innerHTML = actual === 'g'
+      ? '<span class="av-p" aria-hidden="true"></span><div><b>¡Gracias por tu compra!</b><small>Tu enlace ya está activo: disfruta lo que compartieron contigo.</small><button type="button" class="av-go">Continuar</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
+      : '<span class="av-p" aria-hidden="true"></span><div><b>1 día de acceso completo</b><small></small><button type="button" class="av-go">Ver las películas</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
+    if (actual === 'p') caja.querySelector('small').textContent = 'Hasta el ' + hasta() + ' puedes ver todas las películas y series desde Películas. No incluye películas por pedido.';
+    caja.style.setProperty('--punto', actual === 'g' ? '#30d158' : '#0a84ff');
+    caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); if (actual === 'g') cerrar(); else { guardar('f'); location.href = location.pathname; } });
+    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(actual === 'g'); });
+    caja.addEventListener('click', e => { if (!e.target.closest('button')) cerrar(); });
     document.body.appendChild(caja); colocar(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!caja) return; colocar(); caja.classList.add('on'); }));
     document.addEventListener('click', fuera, true); window.addEventListener('resize', colocar);
   }
-  const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 3500); };
+  const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 2500); };
   esperar();
 })();
 /* Al volver a la app se revisa si la sesión sigue aquí (sin interrumpir un video que esté abierto). */

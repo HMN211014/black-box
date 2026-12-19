@@ -975,6 +975,16 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     if (!r.meta || !r.meta.changes) return json({ error: 'No se encontró la apertura de este dispositivo para el enlace.' }, 403);
     return json({ ok: true });
   }
+  /* Un día de acceso completo para quien abre el enlace de UNA película o serie (compra). Se cuenta desde la primera apertura en ese dispositivo
+     y el enlace revocado lo termina. Es solo para ver: no incluye el plan «Películas por pedido». */
+  const conPrueba = enlace.tipo === 'pelicula' || enlace.tipo === 'serie';
+  if (cuerpo.op === 'prueba') {
+    const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
+    if (!conPrueba || !/^[a-f0-9]{32,64}$/.test(dispositivo)) return json({ ok: true, restante: 0 });
+    await prepararEnlacesCompartidos(db);
+    const ap = await db.prepare('SELECT primera FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first();
+    return json({ ok: true, restante: ap ? Math.max(0, Number(ap.primera) + DIA - Date.now()) : 0 });
+  }
   if (cuerpo.op !== 'abrir') return json({ error: 'Operación no válida.' }, 400);
   const ruta = enlace.tipo === 'catalogo' ? '#/catalogo' : enlace.tipo === 'coleccion' ? '#/c/' + enlace.destino : '#/p/' + enlace.destino;
   if (String(cuerpo.ruta || '') !== ruta) return json({ error: 'El enlace no corresponde a este contenido.' }, 403);
@@ -986,7 +996,9 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, 1)
     ON CONFLICT(token, dispositivo) DO UPDATE SET plataforma = ?3, navegador = ?4, ciudad = ?5, region = ?6, pais = ?7, ultima = ?8, aperturas = aperturas + 1`)
     .bind(token, dispositivo, plataforma, navegador, ciudad, region, pais, ahora).run();
-  return json({ ok: true, tipo: enlace.tipo, destino: enlace.destino, titulo: enlace.titulo });
+  let restante = 0;
+  if (conPrueba) { const ap = await db.prepare('SELECT primera FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first(); restante = ap ? Math.max(0, Number(ap.primera) + DIA - ahora) : 0; }
+  return json({ ok: true, tipo: enlace.tipo, destino: enlace.destino, titulo: enlace.titulo, ...(conPrueba ? { prueba: { restante } } : {}) });
 }
 
 async function manejar({ request, env, params, waitUntil }) {
