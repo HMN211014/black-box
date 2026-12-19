@@ -975,9 +975,9 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     if (!r.meta || !r.meta.changes) return json({ error: 'No se encontró la apertura de este dispositivo para el enlace.' }, 403);
     return json({ ok: true });
   }
-  /* Un día de acceso completo para quien abre el enlace de UNA película o serie (compra). Se cuenta desde la primera apertura en ese dispositivo
+  /* Un día de acceso completo para quien abre un enlace compartido (compra). Se cuenta desde la primera apertura en ese dispositivo
      y el enlace revocado lo termina. Es solo para ver: no incluye el plan «Películas por pedido». */
-  const conPrueba = enlace.tipo === 'pelicula' || enlace.tipo === 'serie';
+  const conPrueba = ['pelicula', 'serie', 'coleccion', 'catalogo'].includes(enlace.tipo);
   if (cuerpo.op === 'prueba') {
     const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
     if (!conPrueba || !/^[a-f0-9]{32,64}$/.test(dispositivo)) return json({ ok: true, restante: 0 });

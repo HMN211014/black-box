@@ -1516,7 +1516,8 @@ html.en-pip #pcr{display:none}
 .catalogo-view[hidden]{display:none}.catalogo-top{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:10px;flex:none;max-width:640px;width:100%;margin:0 auto 10px}.catalogo-back{height:42px;width:42px;border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.08);color:#fff;font-size:25px;cursor:pointer}.catalogo-search{min-width:0;width:100%;height:46px;padding:0 16px;border:1px solid rgba(255,255,255,.13);border-radius:999px;background:#19191d;color:#fff;font:inherit;font-size:16px;outline:none}.catalogo-search:focus{border-color:rgba(255,255,255,.5)}.catalogo-sub{flex:none;text-align:center;margin:0 0 8px;color:rgba(255,255,255,.58);font-size:12px}.catalogo-track{display:flex;align-items:center;gap:14px;flex:1;min-height:0;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 max(4vw,calc((100vw - 480px)/2));-webkit-overflow-scrolling:touch}.catalogo-track::-webkit-scrollbar{display:none}.catalogo-card{position:relative;flex:0 0 min(86vw,460px);height:min(100%,calc(100dvh - 132px));max-height:900px;min-height:0;overflow:hidden;padding:0;border:0;border-radius:24px;background:#17171b;color:#fff;text-align:left;scroll-snap-align:center;cursor:pointer;box-shadow:0 14px 44px rgba(0,0,0,.55)}.catalogo-card img{width:100%;height:100%;object-fit:cover}.catalogo-card::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.9))}.catalogo-card .catalogo-title{position:absolute;z-index:1;left:18px;right:18px;bottom:20px;font-size:clamp(20px,5vw,30px);font-weight:750;line-height:1.05;text-shadow:0 2px 16px #000}.catalogo-card .catalogo-year{position:absolute;z-index:1;top:12px;left:12px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.68);font-size:13px}.catalogo-empty{align-self:center;margin:auto;color:rgba(255,255,255,.68);text-align:center}.catalogo-count{position:absolute;right:22px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:2;color:rgba(255,255,255,.65);font-size:12px;pointer-events:none}
 body.catmode{overflow:hidden}body.catmode>#top,body.catmode>#dock{display:none!important}
 html.catalogo-exclusivo,html.catalogo-exclusivo body{min-height:100%;height:100%;padding:0!important;overflow:hidden;background:#050507!important}
-html.catalogo-exclusivo body>*:not(#vista-catalogo):not(#share-denied):not(script){display:none!important}
+html.catalogo-exclusivo body>*:not(#vista-catalogo):not(#share-denied):not(#aviso-comp):not(script){display:none!important}
+html.catalogo-exclusivo #aviso-comp{z-index:1200}
 html.catalogo-exclusivo #intro{display:none!important}
 html.catalogo-exclusivo.catalogo-listo #vista-catalogo{display:flex!important}
 .catalogo-card{cursor:grab;user-select:none;-webkit-user-select:none}
@@ -4480,6 +4481,11 @@ async function pintarDescargas() {
 }
 H('dl-back').addEventListener('click',()=>{history.back();});
 function irA(v, desdeRuta) {                         // v: inicio | series | pedidos | recientes | descarga
+  if (vistaCompartida && !desdeRuta && pruebaActiva()) {            // con la prueba de 1 día, el dock sale del enlace hacia la biblioteca
+    try { localStorage.setItem('bbaviso-comp:' + tokenCompartido, 'f'); } catch (e) {}
+    location.href = location.pathname + (v === 'series' ? '#/series' : v === 'pedidos' ? '#/pedidos' : v === 'recientes' ? '#/recientes' : '');
+    return;
+  }
   if (vistaCompartida && !desdeRuta) {
     const destino = vistaCompartida.tipo === 'coleccion' ? '#/c/' + vistaCompartida.id : '#/p/' + encodeURIComponent(vistaCompartida.id);
     history.replaceState(null, '', location.pathname + location.search + destino);
@@ -6431,7 +6437,7 @@ function avisarOtroDispositivo() {
   d.addEventListener('close', () => d.remove());
   document.body.appendChild(d); d.showModal();
 }
-/* ---------- Enlace compartido de un solo título, sin cuenta: dos globos ----------
+/* ---------- Enlace compartido (película, serie, colección o catálogo), sin cuenta: dos globos ----------
    1) «¡Gracias por tu compra!»  2) apunta a Películas y explica el día de acceso completo (sin películas por pedido).
    Cada paso sale una vez por enlace en cada dispositivo. Se quitan al tocar en otro lado o con la ✕ / el botón. */
 (function () {
@@ -6441,6 +6447,7 @@ function avisarOtroDispositivo() {
   const guardar = v => { try { localStorage.setItem(CLAVE, v); } catch (e) {} };
   let caja = null, intentos = 0, actual = '';
   const boton = () => document.querySelector('#dock .dk[data-v="inicio"]');
+  const sinDock = () => { const b = boton(); return !b || !b.offsetWidth || vistaCompartida && vistaCompartida.tipo === 'catalogo'; };
   function cerrar(siguiente) {
     if (!caja) return;
     guardar(actual === 'g' ? 'g' : 'f');
@@ -6452,7 +6459,7 @@ function avisarOtroDispositivo() {
   function colocar() {
     if (!caja) return;
     const ancho = document.documentElement.clientWidth, w = caja.offsetWidth, on = caja.className.includes(' on') ? ' on' : '';
-    if (actual === 'g') {                              // gracias: centrado, sin flecha
+    if (actual === 'g' || sinDock()) {                 // gracias (o pantalla sin dock, como el catálogo): centrado, sin flecha
       caja.className = 'centro' + on; caja.style.left = Math.max(12, (ancho - w) / 2) + 'px'; caja.style.top = Math.max(90, innerHeight * .3) + 'px'; return;
     }
     const b = boton(); if (!b) return;
@@ -6465,11 +6472,10 @@ function avisarOtroDispositivo() {
   function mostrar() {
     const p = paso(); if (caja || p === 'f' || p === '1' || enlaceCompartidoRevocado || U.correo) return;
     if (!vistaCompartida || !pruebaActiva()) { if (++intentos < 8) setTimeout(mostrar, 1500); return; }      // la apertura del enlace todavía se está registrando
-    if (vistaCompartida.tipo !== 'titulo') return;
     actual = p === 'g' ? 'p' : 'g';
-    const b = boton(); if (!b) return;
-    const r = b.getBoundingClientRect(), encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!b.contains(encima) || !H('player').hidden || !vistas.det || vistas.det.hidden) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
+    const b = boton(), centrado = sinDock();
+    const r = b ? b.getBoundingClientRect() : null, encima = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if ((!centrado && !b.contains(encima)) || !H('player').hidden || (vistaCompartida.tipo === 'titulo' && (!vistas.det || vistas.det.hidden))) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
     caja = document.createElement('div'); caja.id = 'aviso-comp'; caja.setAttribute('role', 'status');
     caja.innerHTML = actual === 'g'
       ? '<span class="av-p" aria-hidden="true"></span><div><b>¡Gracias por tu compra!</b><small>Tu enlace ya está activo: disfruta lo que compartieron contigo.</small><button type="button" class="av-go">Continuar</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
