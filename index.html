@@ -4482,7 +4482,7 @@ async function pintarDescargas() {
 H('dl-back').addEventListener('click',()=>{history.back();});
 function irA(v, desdeRuta) {                         // v: inicio | series | pedidos | recientes | descarga
   if (vistaCompartida && !desdeRuta && pruebaActiva()) {            // con la prueba de 1 día, el dock sale del enlace hacia la biblioteca
-    try { localStorage.setItem('bbaviso-comp:' + tokenCompartido, 'f'); } catch (e) {}
+    try { localStorage.setItem('bbaviso-comp:' + tokenCompartido, 'g'); } catch (e) {}
     location.href = location.pathname + (v === 'series' ? '#/series' : v === 'pedidos' ? '#/pedidos' : v === 'recientes' ? '#/recientes' : '');
     return;
   }
@@ -6441,16 +6441,17 @@ function avisarOtroDispositivo() {
    1) «¡Gracias por tu compra!»  2) apunta a Películas y explica el día de acceso completo (sin películas por pedido).
    Cada paso sale una vez por enlace en cada dispositivo. Se quitan al tocar en otro lado o con la ✕ / el botón. */
 (function () {
-  if (!tokenCompartido) return;
+  if (!tokenCompartido && !pruebaActiva()) return;                 // con el enlace, o en la biblioteca mientras dure la prueba
   const CLAVE = 'bbaviso-comp:' + tokenCompartido;
-  const paso = () => { try { return localStorage.getItem(CLAVE) || ''; } catch (e) { return ''; } };    // '' = nada visto · 'g' = gracias visto · cualquier otro = terminado
+  const paso = () => { if (!tokenCompartido) return 'g'; try { const v = localStorage.getItem(CLAVE) || ''; return v === '' ? '' : 'g'; } catch (e) { return ''; } };    // '' = el «gracias» aún no se vio · 'g' = ya se vio (el aviso del día de prueba sale siempre)
   const guardar = v => { try { localStorage.setItem(CLAVE, v); } catch (e) {} };
-  let caja = null, intentos = 0, actual = '';
+  let caja = null, intentos = 0, actual = '', finT = 0;
   const boton = () => document.querySelector('#dock .dk[data-v="inicio"]');
   const sinDock = () => { const b = boton(); return !b || !b.offsetWidth || vistaCompartida && vistaCompartida.tipo === 'catalogo'; };
   function cerrar(siguiente) {
     if (!caja) return;
-    guardar(actual === 'g' ? 'g' : 'f');
+    if (actual === 'g') guardar('g');
+    clearTimeout(finT);
     const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
     document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
     if (siguiente !== false && actual === 'g') setTimeout(mostrar, 700);
@@ -6470,23 +6471,24 @@ function avisarOtroDispositivo() {
   }
   const hasta = () => { try { return new Date(pruebaHasta).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
   function mostrar() {
-    const p = paso(); if (caja || p === 'f' || p === '1' || enlaceCompartidoRevocado || U.correo) return;
-    if (!vistaCompartida || !pruebaActiva()) { if (++intentos < 8) setTimeout(mostrar, 1500); return; }      // la apertura del enlace todavía se está registrando
+    const p = paso(); if (caja || enlaceCompartidoRevocado || U.correo) return;
+    if ((tokenCompartido && !vistaCompartida) || !pruebaActiva()) { if (++intentos < 8) setTimeout(mostrar, 1500); return; }      // la apertura del enlace todavía se está registrando
     actual = p === 'g' ? 'p' : 'g';
     const b = boton(), centrado = sinDock();
     const r = b ? b.getBoundingClientRect() : null, encima = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if ((!centrado && !b.contains(encima)) || !H('player').hidden || (vistaCompartida.tipo === 'titulo' && (!vistas.det || vistas.det.hidden))) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
+    if ((!centrado && !b.contains(encima)) || !H('player').hidden || (vistaCompartida && vistaCompartida.tipo === 'titulo' && (!vistas.det || vistas.det.hidden))) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
     caja = document.createElement('div'); caja.id = 'aviso-comp'; caja.setAttribute('role', 'status');
     caja.innerHTML = actual === 'g'
       ? '<span class="av-p" aria-hidden="true"></span><div><b>¡Gracias por tu compra!</b><small>Tu enlace ya está activo: disfruta lo que compartieron contigo.</small><button type="button" class="av-go">Continuar</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
       : '<span class="av-p" aria-hidden="true"></span><div><b>1 día de acceso completo</b><small></small><button type="button" class="av-go">Ver las películas</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
     if (actual === 'p') caja.querySelector('small').textContent = 'Hasta el ' + hasta() + ' puedes ver todas las películas y series desde Películas. No incluye películas por pedido.';
     caja.style.setProperty('--punto', actual === 'g' ? '#30d158' : '#0a84ff');
-    caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); if (actual === 'g') cerrar(); else { guardar('f'); location.href = location.pathname; } });
+    caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); if (actual === 'g') cerrar(); else { guardar('g'); location.href = location.pathname; } });
     caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(actual === 'g'); });
     caja.addEventListener('click', e => { if (!e.target.closest('button')) cerrar(); });
     document.body.appendChild(caja); colocar(); requestAnimationFrame(() => requestAnimationFrame(() => { if (!caja) return; colocar(); caja.classList.add('on'); }));
     document.addEventListener('click', fuera, true); window.addEventListener('resize', colocar);
+    if (actual === 'p') finT = setTimeout(() => { if (caja) cerrar(false); }, Math.max(1000, pruebaHasta - Date.now()));      // al terminar el día, el aviso se quita solo
   }
   const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 2500); };
   esperar();
