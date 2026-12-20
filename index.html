@@ -1000,7 +1000,11 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #aviso-pa small{-webkit-line-clamp:4}
 #aviso-comp small{-webkit-line-clamp:4}
 #aviso-comp.centro::after{display:none}
-#aviso-comp.centro{--de:12px}
+#aviso-comp.centro{--de:12px;max-width:min(340px,calc(100vw - 24px));padding:20px 14px 20px 20px;gap:14px;border-radius:24px;align-items:center}
+#aviso-comp.centro b{font-size:20px;line-height:1.25;letter-spacing:-.01em}
+#aviso-comp.centro small{-webkit-line-clamp:6;margin-top:6px;font-size:15px;line-height:1.45;color:rgba(255,255,255,.78)}
+#aviso-comp.centro .av-go{margin-top:14px;padding:10px 22px;font-size:15px}
+#aviso-comp .av-e{flex:none;font-size:38px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
 #aviso-comp .av-go{display:inline-block;margin-top:10px;border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#000;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media(max-width:620px){.card .rnov{top:6px;left:6px;max-width:calc(100% - 12px);gap:6px;padding:4px 8px 4px 7px;font-size:10px}.card .rnov::before{width:8px;height:8px}}
 .card .ins{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1.2;text-shadow:none;pointer-events:none}
@@ -6479,9 +6483,9 @@ function avisarOtroDispositivo() {
     if ((!centrado && !b.contains(encima)) || !H('player').hidden || (vistaCompartida && vistaCompartida.tipo === 'titulo' && (!vistas.det || vistas.det.hidden))) { actual = ''; if (++intentos < 20) setTimeout(mostrar, 3000); return; }      // video, otra pantalla o diálogo encima: se espera
     caja = document.createElement('div'); caja.id = 'aviso-comp'; caja.setAttribute('role', 'status');
     caja.innerHTML = actual === 'g'
-      ? '<span class="av-p" aria-hidden="true"></span><div><b>¡Gracias por tu compra!</b><small>Tu enlace ya está activo: disfruta lo que compartieron contigo.</small><button type="button" class="av-go">Continuar</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
-      : '<span class="av-p" aria-hidden="true"></span><div><b>1 día de acceso completo</b><small></small><button type="button" class="av-go">Ver las películas</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
-    if (actual === 'p') caja.querySelector('small').textContent = 'Hasta el ' + hasta() + ' puedes ver todas las películas y series desde Películas. No incluye películas por pedido.';
+      ? '<span class="av-e" aria-hidden="true">🍿</span><div><b>¡Gracias por tu compra! 🎉</b><small>Nos da mucho gusto tenerte aquí 💙 Ponte cómodo, prepara las palomitas y disfruta, que todo está listo para ti ✨</small><button type="button" class="av-go">¡Vamos!</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
+      : '<span class="av-p" aria-hidden="true"></span><div><b>🎁 1 día de acceso completo</b><small></small><button type="button" class="av-go">Ver las películas</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
+    if (actual === 'p') caja.querySelector('small').textContent = 'Hasta el ' + hasta() + ' puedes ver todas las películas y series 🍿 desde Películas. No incluye películas por pedido.';
     caja.style.setProperty('--punto', actual === 'g' ? '#30d158' : '#0a84ff');
     caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); if (actual === 'g') cerrar(); else { guardar('g'); location.href = location.pathname; } });
     caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(actual === 'g'); });
