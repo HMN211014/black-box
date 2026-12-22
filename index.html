@@ -780,12 +780,12 @@ body.detmode #top::before{display:none}
 
 /* ---- Ficha, teléfono y tablet vertical: póster con desenfoque progresivo, sombreado con los colores del póster y botones de cristal ---- */
 @media(max-width:820px){
-  html:not(.android-tv) .dbgwrap{height:max(75svh,var(--ah,0px))}
-  html:not(.android-tv) .dbg{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 58%,rgba(0,0,0,.7) 80%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 58%,rgba(0,0,0,.7) 80%,transparent 100%)}
-  html:not(.android-tv) #dfill{display:block;position:absolute;left:0;right:0;top:34svh;height:140svh;z-index:-2;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 58%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 58%,transparent 100%)}
+  html:not(.android-tv) .dbgwrap{height:max(87.5svh,var(--ah,0px))}
+  html:not(.android-tv) .dbg{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 66%,rgba(0,0,0,.7) 85%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 66%,rgba(0,0,0,.7) 85%,transparent 100%)}
+  html:not(.android-tv) #dfill{display:block;position:absolute;left:0;right:0;top:48svh;height:140svh;z-index:-2;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 58%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 18%,#000 58%,transparent 100%)}
   html:not(.android-tv) #dfill::before{content:"";position:absolute;inset:-12% -30%;background:var(--img,none) center top/cover no-repeat;transform:scaleY(-1);filter:blur(46px) saturate(1.9) brightness(.82)}
   html:not(.android-tv) #dfill::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.5))}
-  html:not(.android-tv) .dbgwrap::before{content:"";position:absolute;inset:0;z-index:1;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);-webkit-mask-image:linear-gradient(180deg,transparent 52%,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,transparent 52%,#000 80%,transparent 100%)}
+  html:not(.android-tv) .dbgwrap::before{content:"";position:absolute;inset:0;z-index:1;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);-webkit-mask-image:linear-gradient(180deg,transparent 60%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 60%,#000 86%,transparent 100%)}
   html:not(.android-tv) .dbgwrap::after{z-index:2;background:linear-gradient(180deg,rgba(0,0,0,.42) 0,transparent 20%)}
   html:not(.android-tv) .dtit{font-weight:800;text-shadow:0 4px 30px rgba(0,0,0,.55)}
   html:not(.android-tv) .dgen{color:rgba(255,255,255,.82);text-shadow:0 2px 14px rgba(0,0,0,.5)}
@@ -800,11 +800,11 @@ body.detmode #top::before{display:none}
 
 /* ---- Portada de inicio, teléfono en vertical: bajo el póster, el mismo efecto de color que la ficha (copia desenfocada y saturada del póster + desenfoque progresivo) ---- */
 @media(max-width:820px) and (orientation:portrait){
-  html:not(.android-tv) #hero .hblur{display:block;position:absolute;left:0;right:0;top:34%;bottom:0;z-index:-3;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%)}
+  html:not(.android-tv) #hero .hblur{display:block;position:absolute;left:0;right:0;top:48%;bottom:0;z-index:-3;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%)}
   html:not(.android-tv) #hero .hblur::before{content:"";position:absolute;inset:-14% -30%;background:var(--img,none) center top/cover no-repeat;transform:scaleY(-1);filter:blur(42px) saturate(1.9) brightness(.85)}
   html:not(.android-tv) #hero .hblur::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.34))}
-  html:not(.android-tv) #hero::before,html:not(.android-tv) #hero video{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 56%,rgba(0,0,0,.65) 70%,transparent 82%);mask-image:linear-gradient(180deg,#000 0%,#000 56%,rgba(0,0,0,.65) 70%,transparent 82%)}      /* el póster nítido llega a ~3/4 del alto de la pantalla */
-  html:not(.android-tv) #hero .hblurb{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);-webkit-mask-image:linear-gradient(180deg,transparent 54%,#000 78%,transparent 96%);mask-image:linear-gradient(180deg,transparent 54%,#000 78%,transparent 96%)}
+  html:not(.android-tv) #hero::before,html:not(.android-tv) #hero video{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%);mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%)}      /* el póster nítido llega a ~7/8 del alto de la pantalla */
+  html:not(.android-tv) #hero .hblurb{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);-webkit-mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%)}
   html:not(.android-tv) .hero::after{background:linear-gradient(180deg,rgba(0,0,0,.42) 0,transparent 22%),linear-gradient(0deg,rgba(0,0,0,.34) 0,rgba(0,0,0,.14) 34%,transparent 60%),linear-gradient(90deg,rgba(0,0,0,.2),transparent 34%,transparent 66%,rgba(0,0,0,.16))}
   html:not(.android-tv) .hcopy{text-shadow:0 2px 16px rgba(0,0,0,.5)}
 }
@@ -2760,7 +2760,7 @@ function posterSinTexto(p) {
   return '';
 }
 const heroImg = p => esMovil() ? (posterSinTexto(p) || mejorPoster(p) || mejorFondo(p)) : (mejorFondo(p) || mejorPoster(p));   // teléfono: póster vertical sin título; computadora: fondo horizontal
-/* Fondo de la ficha: pone la imagen y, en teléfono vertical, mide el póster. Si su alto natural (a todo el ancho) es menor que 3/4 de la pantalla, la caja mide 3/4 y el póster se amplía;
+/* Fondo de la ficha: pone la imagen y, en teléfono vertical, mide el póster. Si su alto natural (a todo el ancho) es menor que 7/8 de la pantalla, la caja mide 7/8 y el póster se amplía;
    si lo supera, la caja mide lo que mide el póster y se deja tal cual. */
 function ponerFondoFicha(p) {
   const bg = heroImg(p), u = bg ? `url("${bg}")` : 'none', w = H('dbgwrap');
