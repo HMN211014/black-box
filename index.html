@@ -798,14 +798,15 @@ body.detmode #top::before{display:none}
   html:not(.android-tv) .dsin{color:rgba(255,255,255,.86);text-shadow:0 1px 12px rgba(0,0,0,.5)}
 }
 
-/* ---- Portada de inicio, teléfono en vertical: bajo el póster, el mismo efecto de color que la ficha (copia desenfocada y saturada del póster + desenfoque progresivo) ---- */
+/* ---- Portada de inicio y banner de colección, teléfono en vertical: bajo el póster, el mismo efecto de color que la ficha (copia desenfocada y saturada del póster + desenfoque progresivo) ---- */
 @media(max-width:820px) and (orientation:portrait){
-  html:not(.android-tv) #hero .hblur{display:block;position:absolute;left:0;right:0;top:48%;bottom:0;z-index:-3;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%)}
-  html:not(.android-tv) #hero .hblur::before{content:"";position:absolute;inset:-14% -30%;background:var(--img,none) center top/cover no-repeat;transform:scaleY(-1);filter:blur(42px) saturate(1.9) brightness(.85)}
-  html:not(.android-tv) #hero .hblur::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.34))}
-  html:not(.android-tv) #hero::before,html:not(.android-tv) #hero video{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%);mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%)}      /* el póster nítido llega a ~7/8 del alto de la pantalla */
-  html:not(.android-tv) #hero .hblurb{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);-webkit-mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%)}
+  html:not(.android-tv) :is(#hero,#chero) .hblur{display:block;position:absolute;left:0;right:0;top:48%;bottom:0;z-index:-3;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 22%,#000 70%,transparent 100%)}
+  html:not(.android-tv) :is(#hero,#chero) .hblur::before{content:"";position:absolute;inset:-14% -30%;background:var(--img,none) center top/cover no-repeat;transform:scaleY(-1);filter:blur(42px) saturate(1.9) brightness(.85)}
+  html:not(.android-tv) :is(#hero,#chero) .hblur::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.34))}
+  html:not(.android-tv) :is(#hero,#chero)::before,html:not(.android-tv) :is(#hero,#chero) video{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%);mask-image:linear-gradient(180deg,#000 0%,#000 64%,rgba(0,0,0,.65) 80%,transparent 93%)}      /* el póster nítido llega a ~7/8 del alto de la pantalla */
+  html:not(.android-tv) :is(#hero,#chero) .hblurb{display:block;position:absolute;inset:0;z-index:0;pointer-events:none;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);-webkit-mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%);mask-image:linear-gradient(180deg,transparent 62%,#000 86%,transparent 100%)}
   html:not(.android-tv) .hero::after{background:linear-gradient(180deg,rgba(0,0,0,.42) 0,transparent 22%),linear-gradient(0deg,rgba(0,0,0,.34) 0,rgba(0,0,0,.14) 34%,transparent 60%),linear-gradient(90deg,rgba(0,0,0,.2),transparent 34%,transparent 66%,rgba(0,0,0,.16))}
+  html:not(.android-tv) body.colmode #chero.top{height:calc(100vh - 64px);height:calc(100svh - 64px)}
   html:not(.android-tv) .hcopy{text-shadow:0 2px 16px rgba(0,0,0,.5)}
 }
 
@@ -1891,6 +1892,8 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
   <div class="cbar"><a class="cback" id="c-back" href="#" aria-label="Volver">‹ Volver</a><h2 id="c-titulo"></h2></div>
   <a class="anun" id="c-anun" hidden></a>
   <section class="hero" id="chero" aria-label="Destacadas de la colección">
+    <i class="hblur" aria-hidden="true"></i>
+    <i class="hblurb" aria-hidden="true"></i>
     <div class="hcopy">
       <p class="hmeta" id="c-hm"></p>
       <img class="hlogo" id="c-hlogo" alt="" hidden>
@@ -2774,6 +2777,7 @@ function ponerFondoFicha(p) {
 document.addEventListener('bb-sintexto', e => {        // llegó el póster sin texto: se cambia en la ficha o la portada que lo estén mostrando
   const p = e.detail, k = claveSin(p), url = u => u ? `url("${u}")` : 'none';
   if (detActual && claveSin(detActual) === k && !vistas.det.hidden) ponerFondoFicha(detActual);
+  if (typeof cLista !== 'undefined' && cLista && cLista[cIdx] && claveSin(cLista[cIdx]) === k && !vistas.col.hidden) { const bg = heroImg(cLista[cIdx]); H('chero').style.setProperty('--img', url(bg)); }
   if (orden && orden[idx] && claveSin(orden[idx]) === k) { const bg = heroImg(orden[idx]); hero.style.setProperty('--img', url(bg)); H('herowrap').style.setProperty('--img', url(bg)); }
 });
 const ICN = { star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg>' };
@@ -6698,7 +6702,7 @@ function cMostrar(i) {
       const l = H('c-hl'); H('c-hi').hidden = true; l.hidden = !p.enlace; l.disabled = false; l.textContent = p.boton || 'Ver más';
       l.onclick = () => { if (p.enlace) window.open(p.enlace, '_blank', 'noopener'); };
     } else if (p) {
-      hero.style.setProperty('--g', grad(p.titulo)); const bg = p.fondo || p.poster;
+      hero.style.setProperty('--g', grad(p.titulo)); const bg = heroImg(p);
       hero.style.setProperty('--img', bg ? urlCss(bg) : 'none');
       H('c-hm').textContent = [c.nombre, p.anio, p.genero, p.duracion].filter(Boolean).join('  ·  ');
       ponerTitulo(p, H('c-hlogo'), H('c-ht')); H('c-hd').textContent = p.descripcion || '';   // logo de TMDB (como en la ficha individual) o, si no hay, el nombre escrito
