@@ -2021,7 +2021,7 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
       <img class="dlogo" id="dlogo" alt="" hidden>
       <h1 class="dtit" id="dtit"></h1>
       <p class="dgen" id="dgen"></p>
-      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button></div><div class="dsave"><button class="btn ghost" id="dsave" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1z"/></svg><span id="dsavet">Guardar en mi cuenta</span></button></div>
+      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button></div><div class="dsave"><button class="btn ghost" id="dsave" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1z"/></svg><span id="dsavet">Guardar en Pedidos</span></button></div>
       <div class="dchips" id="dchips"></div>
       <p class="ddir" id="ddir"></p>
       <p class="dsin" id="dsin"></p><button class="dmas" id="dmas" type="button" hidden>Leer más</button>
@@ -6369,11 +6369,13 @@ async function pintarPedidos() {
     d.append(ico, el('h2', '', h), el('p', '', t));
     if (boton) { const b = el('button', 'sbtn', boton); b.type = 'button'; b.onclick = fn; d.appendChild(b); }
     w.replaceChildren(d);
+    if (guardadas.length) { const g = el('div', 'grid'); g.append(...guardadas.map(tCol)); w.append(el('h3', '', 'Guardadas en tu cuenta'), g); }      // lo guardado desde un enlace compartido se ve aunque la cuenta no pueda pedir
   };
+  const guardadas = U.correo ? (U.lista || []).map(x => todas().find(p => p.titulo === x.t || (x.id && p.tmdb && Number(p.tmdb) === Number(x.id)))).filter(Boolean) : [];
   if (U.servicio !== true) return bloque('Pedidos', 'Muy pronto podrás pedir aquí las películas y series que todavía no estén en Black BOX.');
   if (!U.correo) return bloque('Inicia sesión para pedir', 'Con tu cuenta puedes pedir las películas y series que quieras ver.', 'Iniciar sesión', abrirAjustes);
   if (pedPermitido()) cerrarPedPlus();
-  else if (!pedAvisado && !vistas.ped.hidden) { pedAvisado = true; abrirPedPlus(); }
+  else if (!pedAvisado && !vistas.ped.hidden && !guardadas.length) { pedAvisado = true; abrirPedPlus(); }
   if (!porVales()) {
     if (!uVigente()) return bloque(U.acceso && U.acceso.vence ? 'Tu acceso terminó' : 'Tu cuenta aún no tiene acceso', 'Canjea un código para poder hacer pedidos. Con el plan Películas por pedido, cada código vale por una película.', 'Canjear un código', abrirAjustes);
     if (!['plus', 'pedidos', 'distribuidor'].includes(U.acceso.plan)) return bloque('Tu plan no incluye pedidos', 'Los pedidos están en los planes Plus, Distribuidores y Películas por pedido.', 'Ver cómo actualizar', abrirPedPlus);
@@ -6412,14 +6414,14 @@ async function pintarPedidos() {
 
   function pintarMio() {
     const out = [];
-    if (soloLista()) {
-      out.push(el('h3', '', 'Disponible para ti'));
-      const ps = (U.lista || []).map(x => todas().find(p => p.titulo === x.t || (x.id && p.tmdb && Number(p.tmdb) === Number(x.id)))).filter(Boolean);
-      if (ps.length) { const g = el('div', 'grid'); g.append(...ps.map(tCol)); out.push(g); }
+    const enListaVista = (U.lista || []).map(x => todas().find(p => p.titulo === x.t || (x.id && p.tmdb && Number(p.tmdb) === Number(x.id)))).filter(Boolean);
+    if (soloLista() || enListaVista.length) {                       // también salen las guardadas desde un enlace compartido en cuentas con suscripción
+      out.push(el('h3', '', soloLista() ? 'Disponible para ti' : 'Guardadas en tu cuenta'));
+      if (enListaVista.length) { const g = el('div', 'grid'); g.append(...enListaVista.map(tCol)); out.push(g); }
       else out.push(el('p', 'pd-msg', 'Todavía no tienes películas en tu lista. Pide una arriba y la agregamos.'));
     }
     /* Los pedidos ya listos (y que están en la biblioteca) salen como pósters: al tocarlos se abre la película. El resto sigue como lista con su estado. */
-    const arriba = new Set(soloLista() ? (U.lista || []).map(x => todas().find(p => p.titulo === x.t || (x.id && p.tmdb && Number(p.tmdb) === Number(x.id)))).filter(Boolean) : []);
+    const arriba = new Set(enListaVista);
     const listos = [], resto = [];
     mios.pedidos.forEach(x => {
       const p = x.estado === 'listo' ? enBiblioteca(x.tmdb, x.tipo) : null;
@@ -6610,8 +6612,8 @@ function avisarOtroDispositivo() {
     const b = H('dsave'); if (!b) return; const p = esPelicula() ? pelicula(vistaCompartida.id) : null;
     b.hidden = !p; if (!p) return;
     const ok = !!U.correo && enLista(p);
-    b.classList.toggle('hecho', ok); H('dsavet').textContent = ok ? 'Guardada en Pedidos' : 'Guardar en mi cuenta';
-    b.setAttribute('aria-label', ok ? 'Guardada en Pedidos' : 'Guardar en mi cuenta');
+    b.classList.toggle('hecho', ok); H('dsavet').textContent = ok ? 'Guardado en Pedidos' : 'Guardar en Pedidos';
+    b.setAttribute('aria-label', ok ? 'Guardado en Pedidos' : 'Guardar en Pedidos');
   }
   window.bbEstadoGuardar = estadoBoton;
   function cerrar() {
