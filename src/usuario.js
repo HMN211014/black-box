@@ -921,7 +921,7 @@ async function prepararEnlacesCompartidos(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS solicitudes_compartidas (token TEXT NOT NULL, tmdb INTEGER NOT NULL, dispositivo TEXT NOT NULL, ip_hash TEXT NOT NULL DEFAULT \'\', pedido TEXT NOT NULL UNIQUE, creado INTEGER NOT NULL, PRIMARY KEY (token, tmdb)) WITHOUT ROWID').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS solicitudes_compartidas_dispositivo ON solicitudes_compartidas (token, dispositivo, creado)').run();
 }
-async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUntil) {
+async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUntil, request) {
   const token = String(cuerpo.token || '').trim();
   if (!/^[A-Za-z0-9_-]{32,80}$/.test(token)) return json({ error: 'El enlace no es válido o ya no está disponible.' }, 404);
   const enlace = await db.prepare('SELECT token, tipo, destino, titulo, revocado FROM enlaces_compartidos WHERE token = ?1').bind(token).first();
@@ -966,6 +966,21 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     const aviso = avisarAdmins(env, { titulo: 'Solicitud del catálogo compartido', texto: '«' + titulo + '»' + (anio ? ' (' + anio + ')' : '') + ' · sin cuenta' + (pendientes > 1 ? ' · ' + pendientes + ' pendientes' : ''), datos: { tipo: 'pedido_nuevo', id: pedido } });
     if (waitUntil) waitUntil(aviso);
     return json({ ok: true, pedido: { id: pedido, titulo, estado: 'pendiente' } });
+  }
+  /* Enlace de una película individual + cuenta abierta: la película se añade a Pedidos (la lista de la cuenta) y funciona
+     aunque la cuenta no tenga suscripción. No gasta cupo del plan Plus ni vales. Una vez por enlace y cuenta. */
+  if (cuerpo.op === 'reclamar') {
+    if (enlace.tipo !== 'pelicula') return json({ error: 'Este enlace no es de una película individual.' }, 403);
+    const correo = request ? await correoDeSesion(request, db) : null;
+    if (!correo) return json({ error: 'Inicia sesión para añadirla a tu cuenta.' }, 401);
+    await db.prepare('CREATE TABLE IF NOT EXISTS reclamos_compartidos (token TEXT NOT NULL, correo TEXT NOT NULL, creado INTEGER NOT NULL, PRIMARY KEY (token, correo))').run();
+    const previo = await db.prepare('SELECT 1 AS x FROM reclamos_compartidos WHERE token = ?1 AND correo = ?2').bind(token, correo).first();
+    const tmdb = Math.floor(Number(cuerpo.tmdb)) || null;
+    const antes = (await listaDe(db, correo)).some(x => x.t === enlace.titulo || (tmdb && x.id && Number(x.id) === tmdb));
+    const r = await asignarLista(db, correo, enlace.titulo, tmdb, null);
+    if (r.error) return json({ error: r.error }, r.status || 400);
+    if (!previo) await db.prepare('INSERT OR IGNORE INTO reclamos_compartidos (token, correo, creado) VALUES (?1, ?2, ?3)').bind(token, correo, Date.now()).run();
+    return json({ ok: true, agregada: !antes && !previo, yaEstaba: antes || !!previo, destino: enlace.destino, titulo: enlace.titulo, lista: r.lista });
   }
   if (cuerpo.op === 'descarga') {
     const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
@@ -1027,7 +1042,7 @@ async function manejar({ request, env, params, waitUntil }) {
   if (esPost) { try { cuerpo = await request.json(); } catch (e) { return json({ error: 'Solicitud no válida.' }, 400); } }
 
   if (accion === 'descargar') return descargarArchivo(env, request);
-  if (accion === 'compartido' && esPost) return manejarEnlaceCompartido(db, cuerpo, request.cf || {}, request.headers, env, waitUntil);
+  if (accion === 'compartido' && esPost) return manejarEnlaceCompartido(db, cuerpo, request.cf || {}, request.headers, env, waitUntil, request);
 
   if (accion === 'presencia' && esPost) {
     const dispositivo = String(cuerpo.dispositivo || '').toLowerCase(), plataforma = cuerpo.plataforma === 'app' ? 'app' : cuerpo.plataforma === 'web' ? 'web' : '';

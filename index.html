@@ -1016,16 +1016,16 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 .card .rnov-temporada{--punto:#ff9f0a}
 .card .rnov-todas{--punto:#ff453a}
 /* Aviso flotante que señala el botón Recientes cuando hay algo nuevo */
-:is(#aviso-rec,#aviso-pa,#aviso-comp){position:fixed;z-index:80;width:max-content;max-width:min(290px,calc(100vw - 24px));display:flex;align-items:flex-start;gap:11px;padding:12px 10px 12px 15px;border-radius:18px;background:rgba(9,9,11,.98);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.2);box-shadow:0 14px 36px rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:0;transform:translateY(var(--de,8px)) scale(.96);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.3)}
-:is(#aviso-rec,#aviso-pa,#aviso-comp).on{opacity:1;transform:none}
-:is(#aviso-rec,#aviso-pa,#aviso-comp)::after{content:"";position:absolute;left:var(--flecha,50%);width:12px;height:12px;margin-left:-6px;background:rgb(9,9,11);border:solid rgba(255,255,255,.2);transform:rotate(45deg)}
-:is(#aviso-rec,#aviso-pa,#aviso-comp).arriba::after{bottom:-7px;border-width:0 1px 1px 0}
-:is(#aviso-rec,#aviso-pa,#aviso-comp).abajo{--de:-8px}
-:is(#aviso-rec,#aviso-pa,#aviso-comp).abajo::after{top:-7px;border-width:1px 0 0 1px}
-:is(#aviso-rec,#aviso-pa,#aviso-comp) .av-p{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--punto,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto,#fff) 28%,transparent),0 0 10px var(--punto,#fff)}
-:is(#aviso-rec,#aviso-pa,#aviso-comp) b{display:block;font-size:14px;line-height:1.3}
-:is(#aviso-rec,#aviso-pa,#aviso-comp) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
-:is(#aviso-rec,#aviso-pa,#aviso-comp) button{flex:none;border:0;background:none;color:rgba(255,255,255,.55);font-size:13px;padding:2px 5px;cursor:pointer}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista){position:fixed;z-index:80;width:max-content;max-width:min(290px,calc(100vw - 24px));display:flex;align-items:flex-start;gap:11px;padding:12px 10px 12px 15px;border-radius:18px;background:rgba(9,9,11,.98);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.2);box-shadow:0 14px 36px rgba(0,0,0,.55);color:#fff;cursor:pointer;opacity:0;transform:translateY(var(--de,8px)) scale(.96);transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.3)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista).on{opacity:1;transform:none}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista)::after{content:"";position:absolute;left:var(--flecha,50%);width:12px;height:12px;margin-left:-6px;background:rgb(9,9,11);border:solid rgba(255,255,255,.2);transform:rotate(45deg)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista).arriba::after{bottom:-7px;border-width:0 1px 1px 0}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista).abajo{--de:-8px}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista).abajo::after{top:-7px;border-width:1px 0 0 1px}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista) .av-p{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--punto,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--punto,#fff) 28%,transparent),0 0 10px var(--punto,#fff)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista) b{display:block;font-size:14px;line-height:1.3}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista) small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.66)}
+:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista) button{flex:none;border:0;background:none;color:rgba(255,255,255,.55);font-size:13px;padding:2px 5px;cursor:pointer}
 /* Aviso de sesión cerrada porque la cuenta se abrió en otro dispositivo */
 #aviso-ses{width:min(340px,calc(100vw - 40px));margin:auto;padding:24px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.2);background:rgb(14,14,17);color:#fff;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.7)}
 #aviso-ses::backdrop{background:rgba(0,0,0,.65)}
@@ -1034,18 +1034,25 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #aviso-ses button{display:block;width:100%;border:0;border-radius:14px;padding:13px;font:inherit;font-weight:700;cursor:pointer}
 #aviso-ses .av-si{background:#fff;color:#000}
 #aviso-ses .av-no{margin-top:6px;background:none;color:rgba(255,255,255,.65);font-weight:600}
-@media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa,#aviso-comp){transition:opacity .2s;transform:none}}
+@media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista){transition:opacity .2s;transform:none}}
+/* Película de un enlace compartido añadida a Pedidos: póster que se desliza hacia el botón y pulso en él */
+.pd-vuela{position:fixed;z-index:1300;left:0;top:0;width:64px;aspect-ratio:2/3;border-radius:10px;background:#222 center/cover no-repeat;box-shadow:0 14px 34px rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity}
+#dock .dk.pulso{animation:dkPulso .9s ease-out 2}
+@keyframes dkPulso{0%{box-shadow:0 0 0 0 rgba(10,132,255,.6)}100%{box-shadow:0 0 0 16px rgba(10,132,255,0)}}
+#aviso-lista .av-mini{flex:none;width:46px;aspect-ratio:2/3;border-radius:8px;background:#222 center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.45)}
+@media(prefers-reduced-motion:reduce){#dock .dk.pulso{animation:none}}
+
 /* en el reproductor va dentro de #player, para girar junto con él en vertical */
 #aviso-pa{position:absolute;z-index:30;cursor:default}
 #aviso-pa small{-webkit-line-clamp:4}
-#aviso-comp small{-webkit-line-clamp:4}
-#aviso-comp.centro::after{display:none}
-#aviso-comp.centro{--de:12px;max-width:min(340px,calc(100vw - 24px));padding:20px 14px 20px 20px;gap:14px;border-radius:24px;align-items:center}
-#aviso-comp.centro b{font-size:20px;line-height:1.25;letter-spacing:-.01em}
-#aviso-comp.centro small{-webkit-line-clamp:6;margin-top:6px;font-size:15px;line-height:1.45;color:rgba(255,255,255,.78)}
-#aviso-comp.centro .av-go{margin-top:14px;padding:10px 22px;font-size:15px}
-#aviso-comp .av-e{flex:none;font-size:38px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
-#aviso-comp .av-go{display:inline-block;margin-top:10px;border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#000;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+:is(#aviso-comp,#aviso-lista) small{-webkit-line-clamp:4}
+:is(#aviso-comp,#aviso-lista).centro::after{display:none}
+:is(#aviso-comp,#aviso-lista).centro{--de:12px;max-width:min(340px,calc(100vw - 24px));padding:20px 14px 20px 20px;gap:14px;border-radius:24px;align-items:center}
+:is(#aviso-comp,#aviso-lista).centro b{font-size:20px;line-height:1.25;letter-spacing:-.01em}
+:is(#aviso-comp,#aviso-lista).centro small{-webkit-line-clamp:6;margin-top:6px;font-size:15px;line-height:1.45;color:rgba(255,255,255,.78)}
+:is(#aviso-comp,#aviso-lista).centro .av-go{margin-top:14px;padding:10px 22px;font-size:15px}
+:is(#aviso-comp,#aviso-lista) .av-e{flex:none;font-size:38px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
+:is(#aviso-comp,#aviso-lista) .av-go{display:inline-block;margin-top:10px;border:0;border-radius:999px;padding:8px 16px;background:#fff;color:#000;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 @media(max-width:620px){.card .rnov{top:6px;left:6px;max-width:calc(100% - 12px);gap:6px;padding:4px 8px 4px 7px;font-size:10px}.card .rnov::before{width:8px;height:8px}}
 .card .ins{position:absolute;top:12px;left:12px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:700;letter-spacing:.01em;line-height:1.2;text-shadow:none;pointer-events:none}
 #gen:empty{display:none}
@@ -5478,7 +5485,7 @@ const puedeDescargarPelicula = p => {
 const porVales = () => ACCESO_POR_CUENTA && U.servicio === true && !!U.acceso && U.acceso.canje === true && !uVigente();   // plan "Películas por pedido": cada código es un vale por una película
 const soloLista = () => ACCESO_POR_CUENTA && U.servicio === true && ((uVigente() && U.acceso.plan === 'pedidos') || porVales());   // plan "Películas por pedido": solo reproduce lo de su lista
 const enLista = p => (U.lista || []).some(x => (x.t && x.t === p.titulo) || (x.id && p.tmdb && Number(x.id) === Number(p.tmdb)));
-const cuentaOk = p => ACCESO_POR_CUENTA && U.servicio === true && (soloLista() ? enLista(p) : uVigente());
+const cuentaOk = p => ACCESO_POR_CUENTA && U.servicio === true && (enLista(p) || (!soloLista() && uVigente()));   // lo que está en la lista de la cuenta (pedidos, enlaces compartidos) se ve aunque no haya suscripción
 /* Prueba de 1 día: quien abre el enlace de una película o serie sin cuenta puede ver toda la biblioteca un día (sin pedidos). Una por navegador. */
 let pruebaHasta = 0;
 try { const o = JSON.parse(localStorage.getItem('bbprueba')); if (o && o.token && o.hasta > Date.now()) pruebaHasta = o.hasta; } catch (e) {}
@@ -6577,6 +6584,90 @@ function avisarOtroDispositivo() {
   }
   const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 2500); };
   esperar();
+})();
+/* ---------- Enlace de una película individual: añadirla a Pedidos ----------
+   Con cuenta abierta se añade a la lista de la cuenta (funciona sin suscripción) y un globo aparte lo avisa, mientras un póster se desliza hasta Pedidos.
+   Sin cuenta, un globo de texto sugiere iniciar sesión; al volver con la sesión abierta se añade sola (bbreclamo guarda el enlace pendiente). */
+(function () {
+  const PEND = 'bbreclamo';
+  const pend = () => { try { return localStorage.getItem(PEND) || ''; } catch (e) { return ''; } };
+  const esPelicula = () => tokenCompartido && vistaCompartida && vistaCompartida.tipo === 'titulo' && vistaCompartida.tipoTitulo === 'pelicula';
+  const token = () => tokenCompartido || pend();
+  let caja = null, listo = false, ocupado = false, ya = false;
+  const hecho = t => { try { return !!localStorage.getItem('bbaviso-lista:' + t); } catch (e) { return false; } };
+  const marcar = t => { try { localStorage.setItem('bbaviso-lista:' + t, '1'); } catch (e) {} };
+  const pelicula = id => todas().find(p => slugDe(p) === id);
+  const ped = () => document.querySelector('#dock .dk[data-v="pedidos"]');
+  function cerrar() {
+    if (!caja) return; const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
+    document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
+  }
+  const fuera = e => { if (caja && !caja.contains(e.target)) { marcar(token()); cerrar(); } };
+  function colocar() {
+    if (!caja) return; const ancho = document.documentElement.clientWidth, w = caja.offsetWidth;
+    caja.className = 'centro' + (caja.className.includes(' on') ? ' on' : ''); caja.style.left = Math.max(12, (ancho - w) / 2) + 'px'; caja.style.top = Math.max(90, innerHeight * .3) + 'px';
+  }
+  function globo(html, punto) {
+    cerrar(); caja = document.createElement('div'); caja.id = 'aviso-lista'; caja.setAttribute('role', 'status'); caja.innerHTML = html;
+    caja.style.setProperty('--punto', punto || '#30d158'); document.body.appendChild(caja); colocar();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!caja) return; colocar(); caja.classList.add('on'); }));
+    document.addEventListener('click', fuera, true); window.addEventListener('resize', colocar);
+    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); marcar(token()); cerrar(); });
+    return caja;
+  }
+  function volar(p, desde) {                         // el póster sale del globo y se desliza hasta el botón de Pedidos
+    const b = ped(), img = p && heroImg(p);
+    if (!b || !b.offsetWidth || !img || !desde || !desde.animate) { if (b) { b.classList.add('pulso'); setTimeout(() => b.classList.remove('pulso'), 2000); } return; }
+    const a = desde.getBoundingClientRect(), r = b.getBoundingClientRect(), v = document.createElement('div');
+    v.className = 'pd-vuela'; v.style.backgroundImage = `url("${img}")`; document.body.appendChild(v);
+    const x0 = a.left + 16, y0 = a.top + a.height / 2 - 48, x1 = r.left + r.width / 2 - 32, y1 = r.top + r.height / 2 - 48;
+    const reducido = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const an = v.animate([
+      { transform: `translate(${x0}px,${y0}px) scale(1) rotate(-3deg)`, opacity: 0 },
+      { transform: `translate(${x0}px,${y0}px) scale(1.08) rotate(-3deg)`, opacity: 1, offset: .18 },
+      { transform: `translate(${x1}px,${y1}px) scale(.22) rotate(0deg)`, opacity: .9, offset: .92 },
+      { transform: `translate(${x1}px,${y1}px) scale(.12)`, opacity: 0 }
+    ], { duration: reducido ? 400 : 1500, delay: 500, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'both' });
+    an.onfinish = () => { v.remove(); b.classList.add('pulso'); setTimeout(() => b.classList.remove('pulso'), 2000); };
+  }
+  async function reclamar() {
+    const t = token(); if (ocupado || ya || !t) return; ocupado = true;
+    try {
+      const p0 = esPelicula() ? pelicula(vistaCompartida.id) : null;
+      const r = await api('usuario/compartido', { op: 'reclamar', token: t, tmdb: p0 && p0.tmdb || 0 });
+      if (!r || !r.ok) return;
+      ya = true; try { localStorage.removeItem(PEND); } catch (e) {}
+      if (r.lista) { U.lista = r.lista; marcarCandados(); }
+      try { if (!vistas.ped.hidden) pintarPedidos(); } catch (e) {}
+      uBajar().catch(() => {});
+      if (!r.agregada || hecho(t)) return;
+      const p = pelicula(r.destino) || p0, img = p && heroImg(p);
+      const c = globo('<span class="av-mini" aria-hidden="true"></span><div><b>¡Gracias por tu compra! 🎉</b><small>Además, «' + String(r.titulo || '').replace(/[<>&]/g, '') + '» ya se añadió a tu cuenta 💙 La encuentras en Pedidos.</small><button type="button" class="av-go">Entendido</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>');
+      if (img) c.querySelector('.av-mini').style.backgroundImage = `url("${img}")`;
+      c.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); marcar(t); cerrar(); });
+      marcar(t); setTimeout(() => volar(p, c.querySelector('.av-mini')), 300);
+    } catch (e) {} finally { ocupado = false; }
+  }
+  function invitar() {
+    const t = token(); if (!esPelicula() || hecho(t) || caja || U.correo || document.getElementById('aviso-comp')) return false;
+    if (!H('player').hidden || !vistas.det || vistas.det.hidden) return false;
+    const c = globo('<span class="av-e" aria-hidden="true">🎟️</span><div><b>Añádela a tu cuenta 🍿</b><small>Inicia sesión y esta película se guarda en tu cuenta, dentro de Pedidos, para que la veas cuando quieras, aunque no tengas suscripción.</small><button type="button" class="av-go">Iniciar sesión</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>', '#0a84ff');
+    c.querySelector('.av-go').addEventListener('click', e => {
+      e.stopPropagation(); marcar(t); cerrar(); try { localStorage.setItem(PEND, t); } catch (x) {}
+      explorando = false; if (accesoActivo()) mostrarAcceso(); else abrirAjustes();
+    });
+    return true;
+  }
+  let n = 0;
+  const ciclo = () => {
+    if (++n > 400 || ya) return;
+    if (!sesionRetomada && n < 12) return setTimeout(ciclo, 1000);
+    if (tokenCompartido && enlaceCompartidoRevocado) return;
+    if (U.correo) { if ((esPelicula() || (!tokenCompartido && pend())) && (!tokenCompartido || vistaCompartida)) reclamar(); }
+    else if (esPelicula() && listo !== 'x') { if (document.getElementById('aviso-comp') === null && (localStorage.getItem('bbaviso-comp:' + tokenCompartido) || pruebaHasta <= Date.now())) invitar(); }
+    setTimeout(ciclo, U.correo ? 2500 : 2000);
+  };
+  if (tokenCompartido || pend()) setTimeout(ciclo, 1500);
 })();
 /* Al volver a la app se revisa si la sesión sigue aquí (sin interrumpir un video que esté abierto). */
 let revisadaEn = Date.now();

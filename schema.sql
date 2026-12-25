@@ -223,3 +223,6 @@ CREATE TABLE IF NOT EXISTS sesiones_reemplazadas (token TEXT PRIMARY KEY, fecha 
 
 -- Reproducciones simultáneas por cuenta (latido de cada reproductor abierto)
 CREATE TABLE IF NOT EXISTS pantallas_activas (correo TEXT NOT NULL, id TEXT NOT NULL, latido INTEGER NOT NULL, PRIMARY KEY (correo, id)) WITHOUT ROWID;
+
+-- Película de un enlace compartido añadida a Pedidos de una cuenta (una vez por enlace y cuenta)
+CREATE TABLE IF NOT EXISTS reclamos_compartidos (token TEXT NOT NULL, correo TEXT NOT NULL, creado INTEGER NOT NULL, PRIMARY KEY (token, correo));
