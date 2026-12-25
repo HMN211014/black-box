@@ -4573,7 +4573,7 @@ async function pintarDescargas() {
 }
 H('dl-back').addEventListener('click',()=>{history.back();});
 function irA(v, desdeRuta) {                         // v: inicio | series | pedidos | recientes | descarga
-  if (vistaCompartida && !desdeRuta && pruebaActiva()) {            // con la prueba de 1 día, el dock sale del enlace hacia la biblioteca
+  if (vistaCompartida && !desdeRuta && (pruebaActiva() || U.correo)) {            // con la prueba de 1 día o con la sesión iniciada, el dock sale del enlace hacia la biblioteca
     try { localStorage.setItem('bbaviso-comp:' + tokenCompartido, 'g'); } catch (e) {}
     location.href = location.pathname + (v === 'series' ? '#/series' : v === 'pedidos' ? '#/pedidos' : v === 'recientes' ? '#/recientes' : '');
     return;
