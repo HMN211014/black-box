@@ -1036,6 +1036,17 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #aviso-ses .av-no{margin-top:6px;background:none;color:rgba(255,255,255,.65);font-weight:600}
 @media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista){transition:opacity .2s;transform:none}}
 /* Película de un enlace compartido añadida a Pedidos: póster que se desliza hacia el botón y pulso en él */
+
+/* Botón Guardar (enlace de película compartida), debajo de Ver y Descargar */
+.dsave{display:flex;justify-content:center;margin:-8px 0 22px}
+.dact:has(+ .dsave:not(:has(#dsave[hidden]))){margin-bottom:12px}
+#dsave[hidden]{display:none!important}
+#dsave{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:48px;padding:0 24px;border-radius:999px;font-size:16px;font-weight:700;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.18);color:#fff;-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(0,0,0,.28);cursor:pointer;transition:transform .15s,background .25s}
+#dsave svg{width:20px;height:20px;transition:fill .25s}
+#dsave:active{transform:scale(.97)}
+#dsave.hecho{background:rgba(48,209,88,.28);border-color:rgba(48,209,88,.6)}
+#dsave.hecho svg{fill:currentColor}
+#dsave.espera{opacity:.7;pointer-events:none}
 .pd-vuela{position:fixed;z-index:1300;left:0;top:0;width:64px;aspect-ratio:2/3;border-radius:10px;background:#222 center/cover no-repeat;box-shadow:0 14px 34px rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity}
 #dock .dk.pulso{animation:dkPulso .9s ease-out 2}
 @keyframes dkPulso{0%{box-shadow:0 0 0 0 rgba(10,132,255,.6)}100%{box-shadow:0 0 0 16px rgba(10,132,255,0)}}
@@ -2010,7 +2021,7 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
       <img class="dlogo" id="dlogo" alt="" hidden>
       <h1 class="dtit" id="dtit"></h1>
       <p class="dgen" id="dgen"></p>
-      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button></div>
+      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button></div><div class="dsave"><button class="btn ghost" id="dsave" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1z"/></svg><span id="dsavet">Guardar en mi cuenta</span></button></div>
       <div class="dchips" id="dchips"></div>
       <p class="ddir" id="ddir"></p>
       <p class="dsin" id="dsin"></p><button class="dmas" id="dmas" type="button" hidden>Leer más</button>
@@ -5257,7 +5268,7 @@ function pintarDetalle(p) {
   H('dgen').textContent = (p.genero || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 3).join(' · ');
   H('dplayt').textContent = etiquetaPlay(p);
   H('dplay').disabled = !p.link; H('dplay').onclick = () => reproducir(p);
-  const descarga = H('ddownload'); descarga.hidden = !puedeDescargarPelicula(p); descarga.disabled = false; descarga.onclick = () => descargarPelicula(p, descarga);
+  if (window.bbEstadoGuardar) window.bbEstadoGuardar(); const descarga = H('ddownload'); descarga.hidden = !puedeDescargarPelicula(p); descarga.disabled = false; descarga.onclick = () => descargarPelicula(p, descarga);
   const ch = H('dchips'); ch.replaceChildren();
   if (p.anio) ch.appendChild(mk('span', '', p.anio));
   if (p.minutos || p.duracion) ch.appendChild(mk('span', '', p.minutos ? fmtMin(p.minutos) : p.duracion));
@@ -6585,24 +6596,29 @@ function avisarOtroDispositivo() {
   const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 2500); };
   esperar();
 })();
-/* ---------- Enlace de una película individual: añadirla a Pedidos ----------
-   Con cuenta abierta se añade a la lista de la cuenta (funciona sin suscripción) y un globo aparte lo avisa, mientras un póster se desliza hasta Pedidos.
-   Sin cuenta, un globo de texto sugiere iniciar sesión; al volver con la sesión abierta se añade sola (bbreclamo guarda el enlace pendiente). */
+/* ---------- Enlace de una película individual: botón «Guardar» (debajo de Ver y Descargar) ----------
+   Con cuenta abierta se añade a Pedidos (la lista de la cuenta; funciona sin suscripción), un globo lo avisa y el póster se desliza hasta Pedidos.
+   Sin cuenta pide iniciar sesión y, al terminar, lo guarda con la misma animación (bbreclamo guarda el enlace pendiente). */
 (function () {
   const PEND = 'bbreclamo';
   const pend = () => { try { return localStorage.getItem(PEND) || ''; } catch (e) { return ''; } };
   const esPelicula = () => tokenCompartido && vistaCompartida && vistaCompartida.tipo === 'titulo' && vistaCompartida.tipoTitulo === 'pelicula';
-  const token = () => tokenCompartido || pend();
-  let caja = null, listo = false, ocupado = false, ya = false;
-  const hecho = t => { try { return !!localStorage.getItem('bbaviso-lista:' + t); } catch (e) { return false; } };
-  const marcar = t => { try { localStorage.setItem('bbaviso-lista:' + t, '1'); } catch (e) {} };
+  let caja = null, ocupado = false;
   const pelicula = id => todas().find(p => slugDe(p) === id);
   const ped = () => document.querySelector('#dock .dk[data-v="pedidos"]');
+  function estadoBoton() {
+    const b = H('dsave'); if (!b) return; const p = esPelicula() ? pelicula(vistaCompartida.id) : null;
+    b.hidden = !p; if (!p) return;
+    const ok = !!U.correo && enLista(p);
+    b.classList.toggle('hecho', ok); H('dsavet').textContent = ok ? 'Guardada en Pedidos' : 'Guardar en mi cuenta';
+    b.setAttribute('aria-label', ok ? 'Guardada en Pedidos' : 'Guardar en mi cuenta');
+  }
+  window.bbEstadoGuardar = estadoBoton;
   function cerrar() {
     if (!caja) return; const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
     document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
   }
-  const fuera = e => { if (caja && !caja.contains(e.target)) { marcar(token()); cerrar(); } };
+  const fuera = e => { if (caja && !caja.contains(e.target)) cerrar(); };
   function colocar() {
     if (!caja) return; const ancho = document.documentElement.clientWidth, w = caja.offsetWidth;
     caja.className = 'centro' + (caja.className.includes(' on') ? ' on' : ''); caja.style.left = Math.max(12, (ancho - w) / 2) + 'px'; caja.style.top = Math.max(90, innerHeight * .3) + 'px';
@@ -6612,62 +6628,60 @@ function avisarOtroDispositivo() {
     caja.style.setProperty('--punto', punto || '#30d158'); document.body.appendChild(caja); colocar();
     requestAnimationFrame(() => requestAnimationFrame(() => { if (!caja) return; colocar(); caja.classList.add('on'); }));
     document.addEventListener('click', fuera, true); window.addEventListener('resize', colocar);
-    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); marcar(token()); cerrar(); });
+    caja.querySelector('.av-x').addEventListener('click', e => { e.stopPropagation(); cerrar(); });
     return caja;
   }
-  function volar(p, desde) {                         // el póster sale del globo y se desliza hasta el botón de Pedidos
+  function pulsar(b) { if (b) { b.classList.remove('pulso'); void b.offsetWidth; b.classList.add('pulso'); setTimeout(() => b.classList.remove('pulso'), 2000); } }
+  function volar(p, desde, fin) {                    // el póster sale del botón Guardar y se desliza hasta el botón de Pedidos
     const b = ped(), img = p && heroImg(p);
-    if (!b || !b.offsetWidth || !img || !desde || !desde.animate) { if (b) { b.classList.add('pulso'); setTimeout(() => b.classList.remove('pulso'), 2000); } return; }
+    if (!b || !b.offsetWidth || !img || !desde || !desde.animate) { pulsar(b); if (fin) fin(); return; }
     const a = desde.getBoundingClientRect(), r = b.getBoundingClientRect(), v = document.createElement('div');
     v.className = 'pd-vuela'; v.style.backgroundImage = `url("${img}")`; document.body.appendChild(v);
-    const x0 = a.left + 16, y0 = a.top + a.height / 2 - 48, x1 = r.left + r.width / 2 - 32, y1 = r.top + r.height / 2 - 48;
+    const x0 = a.left + a.width / 2 - 32, y0 = a.top + a.height / 2 - 48, x1 = r.left + r.width / 2 - 32, y1 = r.top + r.height / 2 - 48;
     const reducido = matchMedia('(prefers-reduced-motion:reduce)').matches;
     const an = v.animate([
-      { transform: `translate(${x0}px,${y0}px) scale(1) rotate(-3deg)`, opacity: 0 },
-      { transform: `translate(${x0}px,${y0}px) scale(1.08) rotate(-3deg)`, opacity: 1, offset: .18 },
-      { transform: `translate(${x1}px,${y1}px) scale(.22) rotate(0deg)`, opacity: .9, offset: .92 },
+      { transform: `translate(${x0}px,${y0}px) scale(.5) rotate(-4deg)`, opacity: 0 },
+      { transform: `translate(${x0}px,${y0 - 34}px) scale(1.12) rotate(-3deg)`, opacity: 1, offset: .22 },
+      { transform: `translate(${x1}px,${y1}px) scale(.22) rotate(0deg)`, opacity: .95, offset: .92 },
       { transform: `translate(${x1}px,${y1}px) scale(.12)`, opacity: 0 }
-    ], { duration: reducido ? 400 : 1500, delay: 500, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'both' });
-    an.onfinish = () => { v.remove(); b.classList.add('pulso'); setTimeout(() => b.classList.remove('pulso'), 2000); };
+    ], { duration: reducido ? 400 : 1500, easing: 'cubic-bezier(.5,0,.25,1)', fill: 'both' });
+    an.onfinish = () => { v.remove(); pulsar(b); if (fin) fin(); };
   }
   async function reclamar() {
-    const t = token(); if (ocupado || ya || !t) return; ocupado = true;
+    const t = tokenCompartido || pend(); if (ocupado || !t) return; ocupado = true;
+    const btn = H('dsave'); if (btn) btn.classList.add('espera');
     try {
       const p0 = esPelicula() ? pelicula(vistaCompartida.id) : null;
       const r = await api('usuario/compartido', { op: 'reclamar', token: t, tmdb: p0 && p0.tmdb || 0 });
-      if (!r || !r.ok) return;
-      ya = true; try { localStorage.removeItem(PEND); } catch (e) {}
+      if (!r || !r.ok) throw 0;
+      try { localStorage.removeItem(PEND); } catch (e) {}
       if (r.lista) { U.lista = r.lista; marcarCandados(); }
+      const p = pelicula(r.destino) || p0, nombre = String(r.titulo || '').replace(/[<>&]/g, '');
+      const c = globo('<span class="av-e" aria-hidden="true">🎉</span><div><b>¡Gracias por tu compra!</b><small>' + (r.agregada ? '«' + nombre + '» ya se guardó en tu cuenta 💙 La encuentras en Pedidos.' : '«' + nombre + '» ya estaba guardada en tu cuenta 💙 La encuentras en Pedidos.') + '</small><button type="button" class="av-go">Entendido</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>');
+      c.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); cerrar(); });
+      volar(p, btn, estadoBoton);
       try { if (!vistas.ped.hidden) pintarPedidos(); } catch (e) {}
       uBajar().catch(() => {});
-      if (!r.agregada || hecho(t)) return;
-      const p = pelicula(r.destino) || p0, img = p && heroImg(p);
-      const c = globo('<span class="av-mini" aria-hidden="true"></span><div><b>¡Gracias por tu compra! 🎉</b><small>Además, «' + String(r.titulo || '').replace(/[<>&]/g, '') + '» ya se añadió a tu cuenta 💙 La encuentras en Pedidos.</small><button type="button" class="av-go">Entendido</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>');
-      if (img) c.querySelector('.av-mini').style.backgroundImage = `url("${img}")`;
-      c.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); marcar(t); cerrar(); });
-      marcar(t); setTimeout(() => volar(p, c.querySelector('.av-mini')), 300);
-    } catch (e) {} finally { ocupado = false; }
+    } catch (e) {
+      if (btn) { H('dsavet').textContent = 'No se pudo guardar, reintenta'; setTimeout(estadoBoton, 2500); }
+    } finally { ocupado = false; if (btn) btn.classList.remove('espera'); }
   }
-  function invitar() {
-    const t = token(); if (!esPelicula() || hecho(t) || caja || U.correo || document.getElementById('aviso-comp')) return false;
-    if (!H('player').hidden || !vistas.det || vistas.det.hidden) return false;
-    const c = globo('<span class="av-e" aria-hidden="true">🎟️</span><div><b>Añádela a tu cuenta 🍿</b><small>Inicia sesión y esta película se guarda en tu cuenta, dentro de Pedidos, para que la veas cuando quieras, aunque no tengas suscripción.</small><button type="button" class="av-go">Iniciar sesión</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>', '#0a84ff');
-    c.querySelector('.av-go').addEventListener('click', e => {
-      e.stopPropagation(); marcar(t); cerrar(); try { localStorage.setItem(PEND, t); } catch (x) {}
-      explorando = false; if (accesoActivo()) mostrarAcceso(); else abrirAjustes();
-    });
-    return true;
-  }
+  H('dsave').addEventListener('click', () => {
+    if (!esPelicula() || enlaceCompartidoRevocado) return;
+    if (U.correo) { reclamar(); return; }
+    try { localStorage.setItem(PEND, tokenCompartido); } catch (e) {}            // sin cuenta: inicia sesión y después se guarda con la animación
+    explorando = false; if (accesoActivo()) mostrarAcceso(); else abrirAjustes();
+  });
   let n = 0;
-  const ciclo = () => {
-    if (++n > 400 || ya) return;
-    if (!sesionRetomada && n < 12) return setTimeout(ciclo, 1000);
-    if (tokenCompartido && enlaceCompartidoRevocado) return;
-    if (U.correo) { if ((esPelicula() || (!tokenCompartido && pend())) && (!tokenCompartido || vistaCompartida)) reclamar(); }
-    else if (esPelicula() && listo !== 'x') { if (document.getElementById('aviso-comp') === null && (localStorage.getItem('bbaviso-comp:' + tokenCompartido) || pruebaHasta <= Date.now())) invitar(); }
-    setTimeout(ciclo, U.correo ? 2500 : 2000);
+  const ciclo = () => {                              // al iniciar sesión estando en el enlace (o al volver con el enlace pendiente) se guarda solo
+    if (++n > 600) return; estadoBoton();
+    if (U.correo && pend() && esPelicula() && vistas.det && !vistas.det.hidden && !enlaceCompartidoRevocado && !ocupado) {
+      try { cerrarHoja(); ocultarAcceso(); } catch (e) {}
+      setTimeout(reclamar, 600);
+    }
+    setTimeout(ciclo, 1500);
   };
-  if (tokenCompartido || pend()) setTimeout(ciclo, 1500);
+  setTimeout(ciclo, 1500);
 })();
 /* Al volver a la app se revisa si la sesión sigue aquí (sin interrumpir un video que esté abierto). */
 let revisadaEn = Date.now();
