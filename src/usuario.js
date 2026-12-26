@@ -917,14 +917,20 @@ async function prepararEnlacesCompartidos(db) {
   }
   try { await db.prepare('ALTER TABLE aperturas_compartidas ADD COLUMN descargas INTEGER NOT NULL DEFAULT 0').run(); }
   catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  for (const [tabla, col] of [['enlaces_compartidos', 'limite INTEGER NOT NULL DEFAULT 0'], ['aperturas_compartidas', 'prueba_inicio INTEGER NOT NULL DEFAULT 0']]) {   // enlaces de prueba corta (segundos)
+    try { await db.prepare(`ALTER TABLE ${tabla} ADD COLUMN ${col}`).run(); }
+    catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
+  }
   await db.prepare('CREATE INDEX IF NOT EXISTS aperturas_compartidas_token ON aperturas_compartidas (token)').run();
   await db.prepare('CREATE TABLE IF NOT EXISTS solicitudes_compartidas (token TEXT NOT NULL, tmdb INTEGER NOT NULL, dispositivo TEXT NOT NULL, ip_hash TEXT NOT NULL DEFAULT \'\', pedido TEXT NOT NULL UNIQUE, creado INTEGER NOT NULL, PRIMARY KEY (token, tmdb)) WITHOUT ROWID').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS solicitudes_compartidas_dispositivo ON solicitudes_compartidas (token, dispositivo, creado)').run();
 }
+let enlacesListos = false;
 async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUntil, request) {
   const token = String(cuerpo.token || '').trim();
   if (!/^[A-Za-z0-9_-]{32,80}$/.test(token)) return json({ error: 'El enlace no es válido o ya no está disponible.' }, 404);
-  const enlace = await db.prepare('SELECT token, tipo, destino, titulo, revocado FROM enlaces_compartidos WHERE token = ?1').bind(token).first();
+  if (!enlacesListos) { await prepararEnlacesCompartidos(db); enlacesListos = true; }
+  const enlace = await db.prepare('SELECT token, tipo, destino, titulo, revocado, limite FROM enlaces_compartidos WHERE token = ?1').bind(token).first();
   if (!enlace || enlace.revocado) return json({ error: 'El enlace fue eliminado o ya no está disponible.' }, 410);
   if (cuerpo.op === 'validar') return json({ ok: true, tipo: enlace.tipo, destino: enlace.destino, titulo: enlace.titulo });
   if (cuerpo.op === 'solicitar') {
@@ -970,7 +976,7 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
   /* Enlace de una película individual + cuenta abierta: la película se añade a Pedidos (la lista de la cuenta) y funciona
      aunque la cuenta no tenga suscripción. No gasta cupo del plan Plus ni vales. Una vez por enlace y cuenta. */
   if (cuerpo.op === 'reclamar') {
-    if (enlace.tipo !== 'pelicula') return json({ error: 'Este enlace no es de una película individual.' }, 403);
+    if (enlace.tipo !== 'pelicula' || enlace.limite > 0) return json({ error: 'Este enlace no es de una película individual.' }, 403);
     const correo = request ? await correoDeSesion(request, db) : null;
     if (!correo) return json({ error: 'Inicia sesión para añadirla a tu cuenta.' }, 401);
     await db.prepare('CREATE TABLE IF NOT EXISTS reclamos_compartidos (token TEXT NOT NULL, correo TEXT NOT NULL, creado INTEGER NOT NULL, PRIMARY KEY (token, correo))').run();
@@ -983,6 +989,7 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     return json({ ok: true, agregada: !antes && !previo, yaEstaba: antes || !!previo, destino: enlace.destino, titulo: enlace.titulo, lista: r.lista });
   }
   if (cuerpo.op === 'descarga') {
+    if (enlace.limite > 0) return json({ error: 'Las descargas no están incluidas en la prueba.' }, 403);
     const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
     if (!/^[a-f0-9]{32,64}$/.test(dispositivo)) return json({ error: 'No pude identificar este dispositivo.' }, 400);
     await prepararEnlacesCompartidos(db);
@@ -992,7 +999,17 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
   }
   /* Un día de acceso completo para quien abre un enlace compartido (compra). Se cuenta desde la primera apertura en ese dispositivo
      y el enlace revocado lo termina. Es solo para ver: no incluye el plan «Películas por pedido». */
-  const conPrueba = ['pelicula', 'serie', 'coleccion', 'catalogo'].includes(enlace.tipo);
+  const conPrueba = ['pelicula', 'serie', 'coleccion', 'catalogo'].includes(enlace.tipo) && !(enlace.limite > 0);
+  /* Prueba corta de una película (p. ej. 5 min): el reloj arranca al primer «Ver ahora» en ese dispositivo y no se reinicia. */
+  if (cuerpo.op === 'limite') {
+    const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
+    if (!(enlace.limite > 0) || !/^[a-f0-9]{32,64}$/.test(dispositivo)) return json({ error: 'Este enlace no es de prueba.' }, 400);
+    const ap = await db.prepare('SELECT prueba_inicio FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first();
+    if (!ap) return json({ error: 'Abre el enlace antes de ver la película.' }, 403);
+    let inicio = Number(ap.prueba_inicio) || 0;
+    if (!inicio && cuerpo.accion === 'iniciar') { inicio = Date.now(); await db.prepare('UPDATE aperturas_compartidas SET prueba_inicio = ?1 WHERE token = ?2 AND dispositivo = ?3 AND prueba_inicio = 0').bind(inicio, token, dispositivo).run(); const n = await db.prepare('SELECT prueba_inicio FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first(); inicio = Number(n.prueba_inicio) || inicio; }
+    return json({ ok: true, total: enlace.limite * 1000, iniciado: !!inicio, restante: inicio ? Math.max(0, inicio + enlace.limite * 1000 - Date.now()) : enlace.limite * 1000 });
+  }
   if (cuerpo.op === 'prueba') {
     const dispositivo = String(cuerpo.dispositivo || '').trim().toLowerCase();
     if (!conPrueba || !/^[a-f0-9]{32,64}$/.test(dispositivo)) return json({ ok: true, restante: 0 });
@@ -1013,7 +1030,9 @@ async function manejarEnlaceCompartido(db, cuerpo, cf = {}, headers, env, waitUn
     .bind(token, dispositivo, plataforma, navegador, ciudad, region, pais, ahora).run();
   let restante = 0;
   if (conPrueba) { const ap = await db.prepare('SELECT primera FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first(); restante = ap ? Math.max(0, Number(ap.primera) + DIA - ahora) : 0; }
-  return json({ ok: true, tipo: enlace.tipo, destino: enlace.destino, titulo: enlace.titulo, ...(conPrueba ? { prueba: { restante } } : {}) });
+  let limite;
+  if (enlace.limite > 0) { const ap = await db.prepare('SELECT prueba_inicio FROM aperturas_compartidas WHERE token = ?1 AND dispositivo = ?2').bind(token, dispositivo).first(); const ini = Number(ap && ap.prueba_inicio) || 0; limite = { total: enlace.limite * 1000, iniciado: !!ini, restante: ini ? Math.max(0, ini + enlace.limite * 1000 - ahora) : enlace.limite * 1000 }; }
+  return json({ ok: true, tipo: enlace.tipo, destino: enlace.destino, titulo: enlace.titulo, ...(conPrueba ? { prueba: { restante } } : {}), ...(limite ? { limite } : {}) });
 }
 
 async function manejar({ request, env, params, waitUntil }) {
@@ -1631,10 +1650,11 @@ async function manejar({ request, env, params, waitUntil }) {
       const nombre = String(cuerpo.nombre || titulo).trim().slice(0, 100) || titulo;
       if (!tipo || !/^[a-z0-9][a-z0-9-]{0,119}$/.test(destino) || !titulo) return json({ error: 'Faltan el tipo, destino o título del enlace.' }, 400);
       await prepararEnlacesCompartidos(db);
+      const minutos = tipo === 'pelicula' ? Math.floor(Number(cuerpo.prueba_min)) : 0, limite = minutos >= 1 && minutos <= 60 ? minutos * 60 : 0;
       const token = b64url(crypto.getRandomValues(new Uint8Array(24)));
-      await db.prepare('INSERT INTO enlaces_compartidos (token, tipo, destino, titulo, creado, revocado, nombre) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)')
-        .bind(token, tipo, destino, titulo, Date.now(), nombre).run();
-      return json({ token, tipo, destino, titulo, nombre });
+      await db.prepare('INSERT INTO enlaces_compartidos (token, tipo, destino, titulo, creado, revocado, nombre, limite) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)')
+        .bind(token, tipo, destino, titulo, Date.now(), nombre, limite).run();
+      return json({ token, tipo, destino, titulo, nombre, limite });
     }
     if (cuerpo.op === 'enlace_catalogo' || cuerpo.op === 'nuevo_enlace_catalogo') {
       await prepararEnlacesCompartidos(db);
@@ -1648,7 +1668,7 @@ async function manejar({ request, env, params, waitUntil }) {
     }
     if (cuerpo.op === 'enlaces_compartidos') {
       await prepararEnlacesCompartidos(db);
-      const r = await db.prepare(`SELECT e.token, e.tipo, e.destino, e.titulo, e.nombre, e.creado, e.revocado,
+      const r = await db.prepare(`SELECT e.token, e.tipo, e.destino, e.titulo, e.nombre, e.creado, e.revocado, e.limite,
         COUNT(a.dispositivo) AS dispositivos FROM enlaces_compartidos e
         LEFT JOIN aperturas_compartidas a ON a.token = e.token
         GROUP BY e.token ORDER BY e.creado DESC LIMIT 500`).all();

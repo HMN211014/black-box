@@ -158,7 +158,8 @@ CREATE TABLE IF NOT EXISTS enlaces_compartidos (
   titulo  TEXT NOT NULL,
   creado  INTEGER NOT NULL,
   revocado INTEGER NOT NULL DEFAULT 0,
-  nombre  TEXT NOT NULL DEFAULT ''
+  nombre  TEXT NOT NULL DEFAULT '',
+  limite  INTEGER NOT NULL DEFAULT 0   -- segundos de prueba corta (0 = enlace normal)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS aperturas_compartidas (
   token       TEXT NOT NULL,
@@ -172,6 +173,7 @@ CREATE TABLE IF NOT EXISTS aperturas_compartidas (
   ultima      INTEGER NOT NULL,
   aperturas   INTEGER NOT NULL DEFAULT 1,
   descargas   INTEGER NOT NULL DEFAULT 0,
+  prueba_inicio INTEGER NOT NULL DEFAULT 0,   -- inicio de la prueba corta (enlaces con límite)
   PRIMARY KEY (token, dispositivo)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS solicitudes_compartidas (

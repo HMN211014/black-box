@@ -1047,6 +1047,7 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #dsave.hecho{background:rgba(48,209,88,.28);border-color:rgba(48,209,88,.6)}
 #dsave.hecho svg{fill:currentColor}
 #dsave.espera{opacity:.7;pointer-events:none}
+#pchip{position:absolute;z-index:30;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:700 13px/1 system-ui,sans-serif;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none}
 .pd-vuela{position:fixed;z-index:1300;left:0;top:0;width:64px;aspect-ratio:2/3;border-radius:10px;background:#222 center/cover no-repeat;box-shadow:0 14px 34px rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity}
 #dock .dk.pulso{animation:dkPulso .9s ease-out 2}
 @keyframes dkPulso{0%{box-shadow:0 0 0 0 rgba(10,132,255,.6)}100%{box-shadow:0 0 0 16px rgba(10,132,255,0)}}
@@ -3226,6 +3227,7 @@ function auto() {
 /* (el banner se arma más abajo, cuando ya se sabe el año de cada película) */
 
 /* ---------- Reproductor propio (subpágina estilo Disney+) ---------- */
+let limiteCorto = null, limiteT = 0, limiteI = 0;          // enlace de prueba corta: {total,agotado}
 const pl = H('player'), V = H('pv'), ps = H('ps'), coarse = matchMedia('(pointer:coarse)').matches;
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
@@ -3424,9 +3426,10 @@ function iniciar(p, url, sinHist) {
    Cada reproductor abierto avisa al servidor (latido) mientras reproduce; si el servidor dice que ya no hay lugar, se detiene. */
 let pantallaId = '', pantallaT = 0;
 const pantallaViva = () => !pl.hidden && (pl.classList.contains('drive') || !V.paused);
-function pantallaAviso(texto) {
+function pantallaAviso(texto, titulo) {
   const d = document.createElement('dialog'); d.id = 'aviso-ses'; d.setAttribute('aria-labelledby', 'aviso-ses-t');
-  d.innerHTML = '<h2 id="aviso-ses-t">Demasiadas reproducciones a la vez</h2><p></p><button type="button" class="av-si">Entendido</button>';
+  d.innerHTML = '<h2 id="aviso-ses-t"></h2><p></p><button type="button" class="av-si">Entendido</button>';
+  d.querySelector('h2').textContent = titulo || 'Demasiadas reproducciones a la vez';
   d.querySelector('p').textContent = texto || 'Tu plan permite pocas reproducciones simultáneas. Cierra el video en otro dispositivo para ver este.';
   d.querySelector('button').onclick = () => d.close(); d.addEventListener('close', () => d.remove());
   document.body.appendChild(d); try { d.showModal(); } catch (e) { d.remove(); }
@@ -3453,7 +3456,29 @@ function reproducir(p) {                               // el acceso lo da la cue
   if (dlg.open) dlg.close();
   if (conEpisodios(p)) { const x = puntoSerie(p); reproducirEp(p, x.t, x.e); return; }
   if (!puedeVer(p)) { sinAcceso(p); return; }
+  if (limiteCorto && vistaCompartida) { pruebaCorta(p); return; }
   iniciar(p, p.link);
+}
+
+/* Prueba corta (enlace de película con límite, p. ej. 5 min): el reloj corre en el servidor desde el primer «Ver ahora» y no se reinicia.
+   Al terminar se cierra el reproductor y se ofrece comprar la película completa. */
+function pruebaFin() {
+  clearTimeout(limiteT); clearInterval(limiteI); limiteCorto && (limiteCorto.agotado = true);
+  const c = document.getElementById('pchip'); if (c) c.remove();
+  try { V.pause(); } catch (e) {}
+  if (!pl.hidden) cerrarPlayer();
+  pantallaAviso('Puedes comprar la película completa si gustas.', 'Terminó la prueba');
+}
+async function pruebaCorta(p) {
+  if (limiteCorto.agotado) { pantallaAviso('Puedes comprar la película completa si gustas.', 'Terminó la prueba'); return; }
+  let r; try { r = await validarEnlaceCompartido('limite', { accion: 'iniciar' }); } catch (e) { pantallaAviso(e.message || 'No se pudo iniciar la prueba.', 'Prueba no disponible'); return; }
+  if (!(r.restante > 0)) { limiteCorto.agotado = true; pantallaAviso('Puedes comprar la película completa si gustas.', 'Terminó la prueba'); return; }
+  const fin = Date.now() + r.restante;
+  iniciar(p, p.link);
+  clearTimeout(limiteT); limiteT = setTimeout(pruebaFin, r.restante);
+  let c = document.getElementById('pchip'); if (!c) { c = document.createElement('div'); c.id = 'pchip'; pl.appendChild(c); }
+  const pintar = () => { const s = Math.max(0, Math.ceil((fin - Date.now()) / 1000)); c.textContent = 'Prueba · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  pintar(); clearInterval(limiteI); limiteI = setInterval(pintar, 1000);
 }
 
 /* Relación de aspecto. Automático = la original del archivo (la más común, sin deformar). Las demás fuerzan la proporción estándar de cine/TV
@@ -5488,6 +5513,7 @@ const PLANES = [
 ];
 const uVigente = () => !!(U.acceso && U.acceso.vence > Date.now());
 const puedeDescargarPelicula = p => {
+  if (limiteCorto) return false;
   if (!p || p.tipo === 'serie' || !p.link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
   const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));
@@ -5745,6 +5771,7 @@ async function iniciarEnlaceCompartido() {
   try {
     const datos = await validarEnlaceCompartido('abrir');
     vistaCompartida = datos.tipo === 'catalogo' ? { tipo: 'catalogo' } : datos.tipo === 'coleccion' ? { tipo: 'coleccion', id: datos.destino } : { tipo: 'titulo', id: datos.destino, tipoTitulo: datos.tipo };
+    if (datos.limite) limiteCorto = { total: datos.limite.total, agotado: datos.limite.iniciado && datos.limite.restante <= 0 };
     explorando = true; enlaceCompartidoListo = true; ruta(false);
     if (datos.prueba) {                                  // un día completo por navegador: si ya usó otro enlace, no se renueva
       let o = null; try { o = JSON.parse(localStorage.getItem('bbprueba')); } catch (e) {}
@@ -6610,7 +6637,7 @@ function avisarOtroDispositivo() {
   const ped = () => document.querySelector('#dock .dk[data-v="pedidos"]');
   function estadoBoton() {
     const b = H('dsave'); if (!b) return; const p = esPelicula() ? pelicula(vistaCompartida.id) : null;
-    b.hidden = !p; if (!p) return;
+    b.hidden = !p || !!limiteCorto; if (!p || limiteCorto) return;
     const ok = !!U.correo && enLista(p);
     b.classList.toggle('hecho', ok); H('dsavet').textContent = ok ? 'Guardado en Pedidos' : 'Guardar en Pedidos';
     b.setAttribute('aria-label', ok ? 'Guardado en Pedidos' : 'Guardar en Pedidos');

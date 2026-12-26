@@ -3597,10 +3597,10 @@ async function dPanel() {           // lo publicado desde el panel (necesita la 
 }
 const dTodos = () => [...(dIdx || []), ...dPan];
 const shareSlug = titulo => String(titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120).replace(/-+$/g, '');
-async function shareCrearUrl(tipo, titulo, id) {
+async function shareCrearUrl(tipo, titulo, id, pruebaMin) {
   const destino = tipo === 'coleccion' ? id : shareSlug(titulo);
   const nombre = $('share-default-name').value.trim() || titulo;
-  const creado = await admin({ op: 'crear_enlace_compartido', tipo, destino, titulo, nombre });
+  const creado = await admin({ op: 'crear_enlace_compartido', tipo, destino, titulo, nombre, ...(pruebaMin ? { prueba_min: pruebaMin } : {}) });
   const url = new URL('index.html', location.href);
   url.searchParams.set('bb-share', creado.token);
   url.hash = tipo === 'coleccion' ? '/c/' + encodeURIComponent(creado.destino) : '/p/' + encodeURIComponent(creado.destino);
@@ -3641,6 +3641,21 @@ function shareButton(tipo, titulo, id) {
     finally { compartir.disabled = false; }
   };
   acciones.append(copiar, compartir);
+  if (tipo === 'pelicula') {                                   // enlace de prueba: 5 min de reproducción y después se ofrece la compra
+    const prueba = dEl('button', 'g', 'Prueba 5 min'); prueba.type = 'button'; prueba.title = 'Copia un enlace que da 5 minutos de la película';
+    prueba.onclick = async () => {
+      prueba.disabled = true;
+      try {
+        const url = await shareCrearUrl(tipo, titulo, id, 5), mensaje = 'Prueba 5 minutos de la película ' + tituloSeguro + ' de Black BOX:\n' + url;
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(mensaje);
+        else { const campo = document.createElement('textarea'); campo.value = mensaje; campo.style.position = 'fixed'; campo.style.opacity = '0'; document.body.appendChild(campo); campo.select(); document.execCommand('copy'); campo.remove(); }
+        alert('Enlace de prueba de 5 minutos copiado.');
+        await shareAccesosCargar();
+      } catch (error) { alert(error.message || 'No se pudo crear el enlace de prueba.'); }
+      finally { prueba.disabled = false; }
+    };
+    acciones.append(prueba);
+  }
   return acciones;
 }
 function shareFila(box, tipo, titulo, id, detalle) {
