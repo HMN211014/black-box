@@ -1493,6 +1493,8 @@ async function manejar({ request, env, params, waitUntil }) {
     try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'introdb'").first(); if (r && r.valor) introdb = JSON.parse(r.valor) || []; } } catch (e) {}
     let introdbAviso = { segundos: 5 };
     try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'introdb_aviso'").first(); if (r && r.valor) { const v = JSON.parse(r.valor); const n = Number(v && v.segundos); if (Number.isInteger(n)) introdbAviso.segundos = Math.max(-300, Math.min(600, n)); } } } catch (e) {}
+    let tem = [];
+    try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'tematicas'").first(); if (r && r.valor) { const v = JSON.parse(r.valor); if (Array.isArray(v)) tem = v; } } } catch (e) {}
     let sug = {};
     try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'sugerencia'").first(); if (r && r.valor) sug = JSON.parse(r.valor) || {}; } } catch (e) {}
     let mensajeEmergente = {};
@@ -1512,7 +1514,7 @@ async function manejar({ request, env, params, waitUntil }) {
     let anun = limpiarAnuncios({});
     try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'anuncios'").first(); if (r && r.valor) anun = limpiarAnuncios(JSON.parse(r.valor)); } } catch (e) {}
     anun = { activo: anun.activo, items: anun.items.filter(x => x.activo), google: anun.google };
-    const js ='window.ANUNCIOS_EXTRA=' + JSON.stringify(anun).replace(/</g, '\\u003c') + ';window.PELICULAS_EXTRA=' + JSON.stringify(items).replace(/</g, '\\u003c') + ';window.COLECCIONES_EXTRA=' + JSON.stringify(cols).replace(/</g, '\\u003c') + ';window.COLECCIONES_ORDEN=' + JSON.stringify(ordenCols) + ';window.SECCIONES_EXTRA=' + JSON.stringify(secs).replace(/</g, '\\u003c') + ';window.ACCESO_EXTRA=' + JSON.stringify(acc).replace(/</g, '\\u003c') + ';window.EFECTOS_EXTRA=' + JSON.stringify(efe).replace(/</g, '\\u003c') + ';window.INTERACCIONES_EXTRA=' + JSON.stringify(inter).replace(/</g, '\\u003c') + ';window.INTRODB_EXTRA=' + JSON.stringify(introdb).replace(/</g, '\\u003c') + ';window.INTRODB_AVISO_EXTRA=' + JSON.stringify(introdbAviso) + ';window.SUGERENCIA_EXTRA=' + JSON.stringify(sug).replace(/</g, '\\u003c') + ';window.MENSAJE_EMERGENTE=' + JSON.stringify(mensajeEmergente).replace(/</g, '\\u003c') + ';window.BANNER_EXTRA=' + JSON.stringify(ban).replace(/</g, '\\u003c') + ';window.BANNER_AJUSTES=' + JSON.stringify(banAj) + ';window.TV_HOME_AJUSTES=' + JSON.stringify(tvHome) + ';window.BANNER_EXCLUIDOS=' + JSON.stringify(banEx).replace(/</g, '\\u003c') + ';window.BANNER_AZAR_ANIO=' + (banAnio ? 'true' : 'false') + ';window.CAM_EXTRA=' + JSON.stringify(camEx).replace(/</g, '\\u003c') + ';';
+    const js ='window.ANUNCIOS_EXTRA=' + JSON.stringify(anun).replace(/</g, '\\u003c') + ';window.PELICULAS_EXTRA=' + JSON.stringify(items).replace(/</g, '\\u003c') + ';window.COLECCIONES_EXTRA=' + JSON.stringify(cols).replace(/</g, '\\u003c') + ';window.COLECCIONES_ORDEN=' + JSON.stringify(ordenCols) + ';window.SECCIONES_EXTRA=' + JSON.stringify(secs).replace(/</g, '\\u003c') + ';window.TEMATICAS_EXTRA=' + JSON.stringify(tem).replace(/</g, '\\u003c') + ';window.ACCESO_EXTRA=' + JSON.stringify(acc).replace(/</g, '\\u003c') + ';window.EFECTOS_EXTRA=' + JSON.stringify(efe).replace(/</g, '\\u003c') + ';window.INTERACCIONES_EXTRA=' + JSON.stringify(inter).replace(/</g, '\\u003c') + ';window.INTRODB_EXTRA=' + JSON.stringify(introdb).replace(/</g, '\\u003c') + ';window.INTRODB_AVISO_EXTRA=' + JSON.stringify(introdbAviso) + ';window.SUGERENCIA_EXTRA=' + JSON.stringify(sug).replace(/</g, '\\u003c') + ';window.MENSAJE_EMERGENTE=' + JSON.stringify(mensajeEmergente).replace(/</g, '\\u003c') + ';window.BANNER_EXTRA=' + JSON.stringify(ban).replace(/</g, '\\u003c') + ';window.BANNER_AJUSTES=' + JSON.stringify(banAj) + ';window.TV_HOME_AJUSTES=' + JSON.stringify(tvHome) + ';window.BANNER_EXCLUIDOS=' + JSON.stringify(banEx).replace(/</g, '\\u003c') + ';window.BANNER_AZAR_ANIO=' + (banAnio ? 'true' : 'false') + ';window.CAM_EXTRA=' + JSON.stringify(camEx).replace(/</g, '\\u003c') + ';';
     return new Response(js, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
 
@@ -2219,6 +2221,37 @@ async function manejar({ request, env, params, waitUntil }) {
     if (cuerpo.op === 'borrar_col') {
       await prepararCatalogo(db, kv);
       await db.prepare('DELETE FROM colecciones WHERE id = ?1').bind(String(cuerpo.id || '').slice(0, 60)).run();
+      return json({ ok: true });
+    }
+
+    /* Temáticas del inicio («Explora por temática»): lista completa y ordenada, guardada en meta */
+    if (cuerpo.op === 'tematicas') {
+      await db.prepare('CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID').run();
+      const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'tematicas'").first();
+      let items = null; try { const v = r && r.valor ? JSON.parse(r.valor) : null; if (Array.isArray(v)) items = v; } catch (e) {}
+      return json({ items });
+    }
+    if (cuerpo.op === 'guardar_tematicas') {
+      const txt = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+      const lista = (Array.isArray(cuerpo.items) ? cuerpo.items : []).slice(0, 80), vistos = new Set(), out = [];
+      for (const x of lista) {
+        const k = txt(x && x.k, 40).toLowerCase();
+        if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(k) || vistos.has(k)) continue;
+        const n = txt(x.n, 40); if (!n) continue;
+        const imagen = txt(x.imagen, 600); if (imagen && !/^(https:\/\/|\/)/.test(imagen)) return json({ error: 'La imagen de «' + n + '» debe ser un enlace https://.' }, 400);
+        vistos.add(k);
+        out.push({ k, n, kw: (Array.isArray(x.kw) ? x.kw : []).map(w => txt(w, 40).toLowerCase()).filter(Boolean).slice(0, 20),
+          incluir: (Array.isArray(x.incluir) ? x.incluir : []).map(w => txt(w, 150)).filter(Boolean).slice(0, 200),
+          imagen, pelicula: txt(x.pelicula, 150), oculta: !!x.oculta });
+      }
+      if (!out.length) return json({ error: 'Deja al menos una temática.' }, 400);
+      await db.prepare('CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID').run();
+      await db.prepare("INSERT INTO meta (clave, valor) VALUES ('tematicas', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(JSON.stringify(out)).run();
+      return json({ ok: true, total: out.length });
+    }
+    if (cuerpo.op === 'restablecer_tematicas') {
+      await db.prepare('CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID').run();
+      await db.prepare("DELETE FROM meta WHERE clave = 'tematicas'").run();
       return json({ ok: true });
     }
 

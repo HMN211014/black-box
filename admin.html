@@ -299,6 +299,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <button type="button" data-g="colecciones">Colecciones</button>
     <button type="button" data-g="android-tv">Android TV</button>
     <button type="button" data-g="secciones">Secciones temáticas</button>
+    <button type="button" data-g="tematicas">Temáticas del inicio</button>
     <button type="button" data-g="acceso">Pantalla de acceso</button>
     <button type="button" data-g="anuncios">Anuncios (plan Gratis)</button>
     <button type="button" data-g="efectos">Efectos</button>
@@ -986,6 +987,14 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <label>Desenfoque del panel de acceso (px): <b id="ef-panel-v">28</b><small class="h">Cristal del formulario de inicio de sesión.</small><input id="ef-panel" data-ef="panel" type="range" min="0" max="40" step="1" value="28" style="height:auto;padding:0;margin-top:6px"></label>
     <div class="row" style="margin-top:16px"><button id="ef-go" type="button">Guardar</button><button class="g" id="ef-cargar" type="button">Cargar los actuales</button><button class="g" id="ef-reset" type="button">Valores de fábrica</button></div>
     <p class="m" id="ef-m" hidden></p>
+  </div>
+
+  <div class="c w" data-g="tematicas" id="tm-card">
+    <h2>Temáticas del inicio</h2>
+    <p class="s">Es la fila <b>Explora por temática</b> del inicio. Aquí cambias la <b>imagen</b> de cada mosaico, su orden y sus nombres, y <b>agregas más temáticas</b>. Cada una junta sola las películas que tengan alguna de sus <b>palabras clave de TMDB</b> (en inglés, separadas por comas, por ejemplo <i>heist, bank robbery</i>); también puedes escribir títulos a mano. Si no pones imagen, se usa el fondo de la película mejor valorada de la temática. Una temática se muestra cuando tiene al menos 2 películas.</p>
+    <div id="tm-lista"></div>
+    <div class="row" style="margin-top:12px"><button class="g" id="tm-nueva" type="button">+ Agregar temática</button><button id="tm-guardar" type="button">Guardar temáticas</button><button class="g" id="tm-reset" type="button">Volver a las originales</button></div>
+    <p class="m" id="tm-m" hidden></p>
   </div>
 
   <div class="c w" data-g="secciones" id="sec-card">
@@ -4356,6 +4365,76 @@ $('cg-download').onclick = () => con($('cg-download'), 'cg-m', async () => {
   $('tv-home-reset').onclick = () => { cfg = defaults(); integrarTematicas(); dirty = true; paint(); msg('tv-home-message', 'Valores predeterminados cargados. Guarda para aplicarlos.', true); };
   document.querySelector('#nav button[data-g="android-tv"]').addEventListener('click', () => { fit(); if (!dirty) load().catch(e => msg('tv-home-message', e.message, false)); });
   paint(); fit();
+})();
+
+/* ---------- Temáticas del inicio (fila «Explora por temática») ---------- */
+(function () {
+  const BASE = [
+    ['navidad', 'Navidad', 'christmas'], ['hechos-reales', 'Hechos reales', 'based on true story, true story'], ['atracos', 'Atracos', 'heist, bank robbery, robbery'],
+    ['whodunit', 'Whodunit', 'whodunit, murder mystery'], ['viajes-en-el-tiempo', 'Viajes en el tiempo', 'time travel'], ['asesinos-seriales', 'Asesinos seriales', 'serial killer'],
+    ['espias', 'Espías', 'spy, secret agent, espionage'], ['supervivencia', 'Supervivencia', 'survival'], ['comedia-negra', 'Comedia negra', 'dark comedy, black comedy'],
+    ['coming-of-age', 'Coming of age', 'coming of age'], ['superheroes', 'Superhéroes', 'superhero'], ['slasher', 'Slasher', 'slasher'],
+    ['comedias-romanticas', 'Comedias románticas', 'romantic comedy, romcom'], ['anime', 'Anime', 'anime'], ['musicales', 'Musicales', 'musical'],
+    ['zombis', 'Zombis', 'zombie'], ['distopia', 'Distopías', 'dystopia'], ['venganza', 'Venganza', 'revenge'], ['deportes', 'Deportes', 'sport, boxing, basketball, football'],
+    ['prision', 'Cárcel y prisión', 'prison, prisoner']
+  ].map(x => ({ k: x[0], n: x[1], kw: x[2].split(',').map(s => s.trim()), incluir: [], imagen: '', pelicula: '', oculta: false, base: true }));
+  let L = [], cargado = false;
+  const lis = s => String(s || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  const slug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  function pintar() {
+    const box = $('tm-lista'); box.replaceChildren();
+    L.forEach((t, i) => {
+      const d = document.createElement('div'); d.className = 'c'; d.style.cssText = 'margin:0 0 10px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:12px';
+      d.innerHTML = '<div class="row" style="align-items:center;justify-content:space-between"><b></b><span class="row"><button class="g up" type="button" title="Subir">↑</button><button class="g dn" type="button" title="Bajar">↓</button><button class="g del" type="button"></button></span></div>' +
+        '<div class="f"><label>Nombre<input class="n" maxlength="40"></label><label>Enlace corto<input class="k" maxlength="40" autocapitalize="off" spellcheck="false"></label></div>' +
+        '<label>Palabras clave de TMDB (en inglés, separadas por comas)<input class="kw" placeholder="heist, bank robbery"></label>' +
+        '<label>Títulos a incluir a mano (uno por línea)<textarea class="inc" rows="2" placeholder="Nombre exacto de la película"></textarea></label>' +
+        '<div class="f"><label>Imagen del mosaico (enlace https://)<input class="im" placeholder="https://… (vacío = automática)"></label><label>o usar el fondo de esta película<input class="pe" placeholder="Título exacto (opcional)"></label></div>' +
+        '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="oc" style="width:auto"> Ocultar esta temática del inicio</label>';
+      d.querySelector('b').textContent = (i + 1) + '. ' + (t.n || 'Nueva temática');
+      const q = c => d.querySelector(c);
+      q('.n').value = t.n; q('.k').value = t.k; q('.k').disabled = !!t.base; q('.kw').value = (t.kw || []).join(', '); q('.inc').value = (t.incluir || []).join('\n');
+      q('.im').value = t.imagen || ''; q('.pe').value = t.pelicula || ''; q('.oc').checked = !!t.oculta;
+      q('.del').textContent = t.base ? 'Original' : 'Quitar'; q('.del').disabled = !!t.base; if (t.base) q('.del').title = 'Las originales no se borran: ocúltalas';
+      const leer = () => { t.n = q('.n').value.trim(); if (!t.base) t.k = slug(q('.k').value) || slug(t.n); t.kw = lis(q('.kw').value); t.incluir = q('.inc').value.split('\n').map(x => x.trim()).filter(Boolean); t.imagen = q('.im').value.trim(); t.pelicula = q('.pe').value.trim(); t.oculta = q('.oc').checked; };
+      d.addEventListener('input', () => { leer(); d.querySelector('b').textContent = (i + 1) + '. ' + (t.n || 'Nueva temática'); });
+      q('.up').onclick = () => { if (i) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; pintar(); } };
+      q('.dn').onclick = () => { if (i < L.length - 1) { [L[i + 1], L[i]] = [L[i], L[i + 1]]; pintar(); } };
+      q('.del').onclick = () => { if (!t.base) { L.splice(i, 1); pintar(); } };
+      box.appendChild(d);
+    });
+  }
+  async function cargar() {
+    if (cargado) return; cargado = true;
+    try {
+      const r = await admin({ op: 'tematicas' });
+      if (r.items && r.items.length) {
+        L = r.items.map(x => ({ k: x.k, n: x.n, kw: x.kw || [], incluir: x.incluir || [], imagen: x.imagen || '', pelicula: x.pelicula || '', oculta: !!x.oculta, base: BASE.some(b => b.k === x.k) }));
+        BASE.forEach(b => { if (!L.some(x => x.k === b.k)) L.push({ ...b, oculta: true }); });      // una original que faltaba se suma oculta para no cambiar lo publicado
+      } else L = BASE.map(b => ({ ...b }));
+    } catch (e) { cargado = false; L = BASE.map(b => ({ ...b })); msg('tm-m', e.message || 'No se pudieron cargar las temáticas.', false); }
+    pintar();
+  }
+  document.querySelector('button[data-g="tematicas"]').addEventListener('click', cargar);
+  if ($('tm-card').classList.contains('on')) cargar();
+  $('tm-nueva').onclick = () => { L.push({ k: '', n: '', kw: [], incluir: [], imagen: '', pelicula: '', oculta: false, base: false }); pintar(); $('tm-lista').lastElementChild.querySelector('.n').focus(); };
+  $('tm-guardar').onclick = async () => {
+    const usados = new Set(); const items = [];
+    for (const t of L) {
+      if (!t.n) continue; const k = t.k || slug(t.n); if (!k || usados.has(k)) { msg('tm-m', 'Hay dos temáticas con el mismo enlace corto: «' + t.n + '».', false); return; }
+      if (!t.base && !t.kw.length && !t.incluir.length) { msg('tm-m', '«' + t.n + '» necesita palabras clave o títulos para juntar películas.', false); return; }
+      usados.add(k); items.push({ ...t, k });
+    }
+    $('tm-guardar').disabled = true;
+    try { const r = await admin({ op: 'guardar_tematicas', items }); msg('tm-m', 'Guardado: ' + r.total + ' temáticas. Ya salen así en el inicio.', true); }
+    catch (e) { msg('tm-m', e.message || 'No se pudo guardar.', false); }
+    finally { $('tm-guardar').disabled = false; }
+  };
+  $('tm-reset').onclick = async () => {
+    if (!confirm('Se quitan tus cambios y vuelven las temáticas originales. ¿Continuar?')) return;
+    try { await admin({ op: 'restablecer_tematicas' }); L = BASE.map(b => ({ ...b })); pintar(); msg('tm-m', 'Vuelven las temáticas originales.', true); }
+    catch (e) { msg('tm-m', e.message || 'No se pudo restablecer.', false); }
+  };
 })();
 </script>
 <script src="/teclado.js"></script>

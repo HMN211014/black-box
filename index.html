@@ -7078,13 +7078,23 @@ const TEMAS = [
   { k: 'deportes', n: 'Deportes', kw: ['sport', 'boxing', 'basketball', 'football'] },
   { k: 'prision', n: 'Cárcel y prisión', kw: ['prison', 'prisoner'] }
 ];
-const pelisDeTema = t => peliculas.filter(p => (p.palabras || []).some(k => t.kw.some(w => norm(k.nombre).includes(w)))
-  || (t.gen && t.gen.every(g => (p.generosIds || []).includes(g))) || (t.fn && t.fn(p)));
+/* Lo guardado en el admin (Temáticas) manda: orden, nombres, palabras clave, imagen y las que se agregaron. Sin nada guardado se usan las de arriba. */
+function temasActivos() {
+  const x = window.TEMATICAS_EXTRA;
+  if (!Array.isArray(x) || !x.length) return TEMAS.map(t => ({ ...t }));
+  return x.filter(e => e && e.k && e.n).map(e => {
+    const b = TEMAS.find(t => t.k === e.k) || {};
+    return { ...b, k: e.k, n: e.n, kw: (e.kw && e.kw.length) ? e.kw.map(norm) : (b.kw || []), incluir: e.incluir || [], imagen: e.imagen || '', pelicula: e.pelicula || '', oculta: !!e.oculta, propia: !b.k };
+  });
+}
+const pelisDeTema = t => { const inc = new Set((t.incluir || []).map(norm));
+  return peliculas.filter(p => (p.palabras || []).some(k => (t.kw || []).some(w => norm(k.nombre).includes(w)))
+    || (t.gen && t.gen.every(g => (p.generosIds || []).includes(g))) || (t.fn && t.fn(p)) || inc.has(norm(p.titulo))); };
 function temasLista() {
-  return TEMAS.map(t => { const l = pelisDeTema(t); return { ...t, l, n_: l.length }; }).filter(t => t.n_ >= 2);
+  return temasActivos().map(t => { const l = pelisDeTema(t); return { ...t, l, n_: l.length }; }).filter(t => t.n_ >= 2 && !t.oculta);
 }
 const temaCol = id => {
-  const t = TEMAS.find(x => 't-' + x.k === String(id)); if (!t) return null;
+  const t = temasActivos().find(x => 't-' + x.k === String(id)); if (!t) return null;
   let h = 0; for (const ch of t.k) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return { id: 't-' + t.k, nombre: t.n, a: 'hsl(' + h + ',62%,40%)', b: 'hsl(' + h + ',62%,9%)', tx: '#ffffff', tema: 'liso', patron: '',
     anuncio: { titulo: '', texto: '', imagen: '', enlace: '' }, auto: false, peliculas: pelisDeTema(t).map(p => p.titulo) };
@@ -7094,9 +7104,11 @@ function pintarGenerosInicio() {                      // (conserva el nombre: ah
   enlazarNavTiles('gens');
   L.forEach(t => {
     const a = document.createElement('a'), n = t.n_ + (t.n_ === 1 ? ' película' : ' películas');
-    const mejor = t.l.filter(p => p.fondo).sort((x, y) => (Number(y.rating) || 0) - (Number(x.rating) || 0))[0] || t.l[0];
+    const elegida = t.pelicula && t.l.concat(peliculas).find(p => norm(p.titulo) === norm(t.pelicula));
+    const mejor = elegida || t.l.filter(p => p.fondo).sort((x, y) => (Number(y.rating) || 0) - (Number(x.rating) || 0))[0] || t.l[0];
     a.className = 'tema-tile'; a.href = '#/c/t-' + t.k; a.setAttribute('aria-label', t.n + ', ' + n);
-    if (mejor && (mejor.fondo || mejor.poster)) a.style.backgroundImage = 'url("' + String(mejor.fondo || mejor.poster).replace('/w1280/', '/w780/') + '")';
+    const img = t.imagen || (mejor && (mejor.fondo || mejor.poster) ? String(mejor.fondo || mejor.poster).replace('/w1280/', '/w780/') : '');
+    if (img) a.style.backgroundImage = 'url("' + img.replace(/"/g, '%22') + '")';
     a.append(el('span', 'tt', t.n)); box.appendChild(a);
   });
   w.hidden = modo === 'series' || !L.length;
