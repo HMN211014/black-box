@@ -963,6 +963,16 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 .epm{font-size:13px;color:#a1a1a6}
 .epm .epv{color:#34c759;font-weight:600}
 .epd{font-size:14px;line-height:1.45;color:#c7c7cc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Botón de descarga de cada capítulo (cristal, como el de la ficha) */
+.epc{position:relative;flex:1;align-self:stretch}
+.epdl{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:#fff;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.3);cursor:pointer;transition:transform .15s,background .2s}
+.epdl svg{width:20px;height:20px}
+.epdl:hover,.epdl:focus-visible{background:rgba(255,255,255,.28);outline:none}
+.epdl:active{transform:translateY(-50%) scale(.92)}
+.epdl.espera,.epdl[disabled]{opacity:.55;pointer-events:none}
+.epc:has(.epdl){padding-right:54px}
+@media (orientation:landscape){.epdl{top:0;transform:none}.epdl:active{transform:scale(.92)}}
 .epvacio{padding:14px 0;color:#a1a1a6;font-size:16px}
 /* Pantalla horizontal (PC o teléfono acostado): los episodios pasan a carrusel como en Netflix. En vertical se queda la lista de siempre. */
 .eprow .nav{display:none}
@@ -5160,6 +5170,14 @@ function filaEp(p, t, d) {
   if (vis) { if (d.min) m.append(' · '); m.appendChild(mk('span', 'epv', 'Visto ✓')); }
   c.append(mk('b', '', d.e + '. ' + (d.nombre || 'Episodio ' + d.e)), m);
   if (d.desc) c.appendChild(mk('span', 'epd', d.desc));
+  const enlaceEp = linkEp(p, t, d.e);
+  if (puedeDescargarEp(p, enlaceEp)) {                // botón de descarga a un costado del capítulo (mismo icono de cristal que en películas)
+    const x = mk('span', 'epdl'); x.setAttribute('role', 'button'); x.tabIndex = 0; x.setAttribute('aria-label', 'Descargar capítulo ' + d.e); x.title = 'Descargar capítulo';
+    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg>';
+    const ir = e => { e.preventDefault(); e.stopPropagation(); if (x.dataset.o) return; x.dataset.o = '1'; x.classList.add('espera'); descargarPelicula(p, x, { link: enlaceEp, titulo: p.titulo + ' · T' + t + ' E' + d.e }).finally(() => { delete x.dataset.o; x.classList.remove('espera'); }); };
+    x.addEventListener('click', ir); x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') ir(e); });
+    c.appendChild(x);
+  }
   b.append(th, c); b.onclick = () => reproducirEp(p, t, d.e);
   return b;
 }
@@ -5252,12 +5270,13 @@ function confirmarDescarga(mensaje) {
     aceptar.addEventListener('click', si); cancelar.addEventListener('click', no); modal.addEventListener('click', fuera); document.addEventListener('keydown', tecla);
   });
 }
-async function descargarPelicula(p, boton) {
-  if (!puedeDescargarPelicula(p) || boton.disabled) return;
+async function descargarPelicula(p, boton, ep) {            // ep = {link, titulo} para un capítulo
+  if (!(ep ? puedeDescargarEp(p, ep.link) : puedeDescargarPelicula(p)) || boton.disabled) return;
+  const enlace = ep ? ep.link : p.link, nombre = ep ? ep.titulo : p.titulo;
   boton.disabled = true; boton.title = 'Revisando el tamaño del archivo…';
-  const endpoint = '/api/usuario/descargar?url=' + encodeURIComponent(p.link);
+  const endpoint = '/api/usuario/descargar?url=' + encodeURIComponent(enlace);
   let bytes = 0, tamanoConocido = false, href = endpoint, host = '';
-  try { host = new URL(p.link, location.href).hostname.toLowerCase(); } catch (e) {}
+  try { host = new URL(enlace, location.href).hostname.toLowerCase(); } catch (e) {}
   const servidoPorApp = host.endsWith('.r2.dev') || host === 'drive.google.com';
   try {
     const r = await fetch(endpoint, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10000) });
@@ -5265,14 +5284,14 @@ async function descargarPelicula(p, boton) {
       bytes = Number(r.headers.get('Content-Length')) || 0;
       tamanoConocido = bytes > 0;
     }
-    if (!r.ok && !servidoPorApp) href = p.link; // respaldo para un proveedor distinto de R2 o Drive
-  } catch (e) { if (!servidoPorApp) href = p.link; }
-  boton.title = 'Descargar película';
+    if (!r.ok && !servidoPorApp) href = enlace; // respaldo para un proveedor distinto de R2 o Drive
+  } catch (e) { if (!servidoPorApp) href = enlace; }
+  boton.title = ep ? 'Descargar capítulo' : 'Descargar película';
   if (tamanoConocido && bytes > DESCARGA_LIMITE) {
-    const autoriza = await confirmarDescarga('Este archivo pesa ' + bytesHumanos(bytes) + ' y supera los 2 GB. Puede consumir mucho espacio y datos. ¿Autorizas la descarga de «' + p.titulo + '»?');
+    const autoriza = await confirmarDescarga('Este archivo pesa ' + bytesHumanos(bytes) + ' y supera los 2 GB. Puede consumir mucho espacio y datos. ¿Autorizas la descarga de «' + nombre + '»?');
     if (!autoriza) { boton.disabled = false; return; }
   } else if (!tamanoConocido) {
-    const autoriza = await confirmarDescarga('No se pudo verificar el tamaño de «' + p.titulo + '». El archivo podría superar los 2 GB. ¿Autorizas la descarga?');
+    const autoriza = await confirmarDescarga('No se pudo verificar el tamaño de «' + nombre + '». El archivo podría superar los 2 GB. ¿Autorizas la descarga?');
     if (!autoriza) { boton.disabled = false; return; }
   }
   if (tokenCompartido && permiteVistaCompartida(p)) {
@@ -5522,6 +5541,12 @@ const uVigente = () => !!(U.acceso && U.acceso.vence > Date.now());
 const puedeDescargarPelicula = p => {
   if (limiteCorto) return false;
   if (!p || p.tipo === 'serie' || !p.link) return false;
+  const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
+  const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));
+  return plan || compartido;
+};
+const puedeDescargarEp = (p, link) => {              // capítulos de una serie: mismas reglas que las películas
+  if (limiteCorto || !p || !link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
   const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));
   return plan || compartido;
