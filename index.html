@@ -318,14 +318,14 @@ svg.st text{fill:currentColor;stroke:none}
 #gen-w{margin-top:28px}#gen-w[hidden]{display:none}
 #recientes-anio-w{margin-top:28px}#recientes-anio-w[hidden]{display:none}
 #recientes-anio-w .track{padding-top:12px}
-#gens{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(130px,16vw,200px);gap:14px;padding:12px 5vw 8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:5vw;scrollbar-width:none}
+#gens{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(190px,15vw,260px);gap:14px;padding:12px 5vw 8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:5vw;scrollbar-width:none}
 #gens::-webkit-scrollbar{display:none}
 .tile-row{position:relative}
 .tile-row .nav{opacity:.72}
 .tile-row:hover .nav,.tile-row .nav:focus-visible{opacity:1}
 .tile-row .nav.prev{left:1vw}.tile-row .nav.next{right:1vw}
 .ctile .gc{font-size:12px;color:rgba(255,255,255,.82);text-shadow:0 1px 8px rgba(0,0,0,.5)}
-@media(max-width:620px){#gens{grid-auto-columns:38vw;gap:12px;padding:10px 20px 4px;scroll-padding-inline:20px}}
+@media(max-width:620px){#gens{grid-auto-columns:52vw;gap:12px;padding:10px 20px 4px;scroll-padding-inline:20px}}
 .ctile{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;align-content:center;gap:8px;aspect-ratio:16/10;padding:10px;border-radius:22px;text-decoration:none;color:var(--tx);scroll-snap-align:start;
   background:var(--fondo,none) center/cover,linear-gradient(135deg,var(--a),var(--b));box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.3),0 14px 34px rgba(0,0,0,.55);
   transition:transform .25s ease,box-shadow .25s ease;-webkit-tap-highlight-color:transparent}
@@ -375,6 +375,13 @@ svg.st text{fill:currentColor;stroke:none}
 #cols .ctile,.cp-grid .ctile{container-type:inline-size;padding:4%}
 #cols .ctile .wm,.cp-grid .ctile .wm{font-size:calc(14.8cqw * var(--ts,1))}
 
+
+/* Temáticas: mosaico con el fondo de una película de la temática y el nombre encima */
+.tema-tile{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;aspect-ratio:16/9;padding:10px;border-radius:16px;text-decoration:none;color:#fff;scroll-snap-align:start;background:#1b1b22 center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 26px rgba(0,0,0,.5);transition:transform .25s ease,box-shadow .25s ease;-webkit-tap-highlight-color:transparent}
+.tema-tile::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,.34)),radial-gradient(120% 90% at 50% 50%,rgba(0,0,0,.28),transparent 70%)}
+.tema-tile .tt{font-size:clamp(14px,1.15vw,17px);font-weight:800;text-align:center;line-height:1.15;text-wrap:balance;text-shadow:0 2px 10px rgba(0,0,0,.65)}
+.tema-tile:hover,.tema-tile:focus-visible{transform:scale(1.04);box-shadow:0 20px 44px rgba(0,0,0,.8),0 0 0 3px rgba(255,255,255,.9);outline:none}
+.tema-tile:active{transform:scale(.96)}
 /* Marcas de género para las tarjetas de inicio */
 .genre-mark{display:grid;place-items:center;width:34px;height:26px;flex:none;border-radius:8px;color:rgba(255,255,255,.82);font-size:9px;font-weight:750;letter-spacing:.12em;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.12)}
 .genre-tile{gap:7px}.genre-tile .genre-mark{width:auto;height:auto;background:none;border:0;border-radius:0;font-size:11px;letter-spacing:.32em;color:rgba(255,255,255,.72)}
@@ -1882,7 +1889,7 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
 <div id="vacio" hidden><b>Pronto habrá series aquí</b>Todavía no se agrega ninguna.</div>
 <div id="cols-w"><div class="cols-sep" aria-hidden="true"></div><h3 class="cols-t">Colecciones</h3><section class="tile-row row" aria-label="Colecciones"><button class="nav prev" type="button" aria-label="Desplazar colecciones a la izquierda">‹</button><div id="cols" aria-label="Colecciones"></div><button class="nav next" type="button" aria-label="Desplazar colecciones a la derecha">›</button></section></div>
 <div id="recientes-anio-w" hidden><div class="cols-sep" aria-hidden="true"></div><h3 class="cols-t">Lo más reciente del año</h3><section class="row" aria-label="Lo más reciente del año"><button class="nav prev" type="button" aria-label="Películas anteriores">‹</button><div class="track" id="recientes-anio"></div><button class="nav next" type="button" aria-label="Más películas recientes">›</button></section></div>
-<div id="gen-w" hidden><div class="cols-sep" aria-hidden="true"></div><h3 class="cols-t">Géneros</h3><section class="tile-row row" aria-label="Géneros"><button class="nav prev" type="button" aria-label="Desplazar géneros a la izquierda">‹</button><div id="gens" aria-label="Géneros"></div><button class="nav next" type="button" aria-label="Desplazar géneros a la derecha">›</button></section></div>
+<div id="gen-w" hidden><div class="cols-sep" aria-hidden="true"></div><h3 class="cols-t">Explora por temática</h3><section class="tile-row row" aria-label="Temáticas"><button class="nav prev" type="button" aria-label="Desplazar temáticas a la izquierda">‹</button><div id="gens" aria-label="Temáticas"></div><button class="nav next" type="button" aria-label="Desplazar temáticas a la derecha">›</button></section></div>
 <div id="cont" hidden>
   <h3 class="rt">Continuar viendo</h3>
   <section class="row" aria-label="Continuar viendo">
@@ -2650,7 +2657,7 @@ async function cargarTopReproducciones() {
 function ordenar() {
   [peliculas, series].forEach(l => l.sort((a, b) => (esActual(b) - esActual(a)) || (a._i - b._i))); datosVer++;
   document.getElementById('grid').replaceChildren(...ordenarAlAzar(L()).map(p => tarjetas.get(p)).filter(Boolean));
-  pintarPopulares(); pintarGeneros(); pintarRecientesAnio(); compactarGrid();
+  pintarPopulares(); pintarGeneros(); pintarRecientesAnio(); compactarGrid(); try { pintarGenerosInicio(); } catch (e) {}
   if (!document.getElementById('vista-rec').hidden) pintarRecientes();      // llegaron las temporadas: se ajustan las etiquetas
   if (!document.getElementById('vista-anio').hidden) pintarAnio();
 }
@@ -7037,7 +7044,7 @@ const colDeGenero = g => {
   return { id: 'g-' + g.k, nombre: g.nombre, generos: [g.nombre], a: 'hsl(' + h + ',62%,40%)', b: 'hsl(' + h + ',62%,9%)', tx: '#ffffff', tema: 'liso', patron: '',
     anuncio: { titulo: '', texto: '', imagen: '', enlace: '' }, auto: false, peliculas: [] };
 };
-const generoCol = id => { if (String(id).slice(0, 2) !== 'g-') return null; const g = generosLista().find(x => x.k === String(id).slice(2)); return g ? colDeGenero(g) : null; };
+const generoCol = id => { if (String(id).slice(0, 2) === 't-') return temaCol(id); if (String(id).slice(0, 2) !== 'g-') return null; const g = generosLista().find(x => x.k === String(id).slice(2)); return g ? colDeGenero(g) : null; };
 const marcaGenero = nombre => {
   const palabras = String(nombre || '').trim().split(/\s+/).filter(Boolean);
   return palabras.length > 1 ? palabras.slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('es') : (palabras[0] || '').slice(0, 3).toLocaleUpperCase('es');
@@ -7047,14 +7054,50 @@ function enlazarNavTiles(id) {
   row.querySelector('.prev').onclick = () => box.scrollBy({ left: -box.clientWidth * .8, behavior: 'smooth' });
   row.querySelector('.next').onclick = () => box.scrollBy({ left: box.clientWidth * .8, behavior: 'smooth' });
 }
-function pintarGenerosInicio() {
-  const box = H('gens'), w = H('gen-w'), L = generosLista(); box.replaceChildren();
+/* ---- Temáticas: «Explora por temática». Cada una se arma sola con las palabras clave y géneros de TMDB (p.palabras / p.generosIds)
+   y abre una página como las colecciones (#/c/t-atracos). El mosaico usa el fondo de la película mejor valorada de la temática. ---- */
+const TEMAS = [
+  { k: 'navidad', n: 'Navidad', kw: ['christmas'] },
+  { k: 'hechos-reales', n: 'Hechos reales', kw: ['based on true story', 'true story', 'based on a true'] },
+  { k: 'atracos', n: 'Atracos', kw: ['heist', 'bank robbery', 'robbery'] },
+  { k: 'whodunit', n: 'Whodunit', kw: ['whodunit', 'murder mystery'] },
+  { k: 'viajes-en-el-tiempo', n: 'Viajes en el tiempo', kw: ['time travel'] },
+  { k: 'asesinos-seriales', n: 'Asesinos seriales', kw: ['serial killer'] },
+  { k: 'espias', n: 'Espías', kw: ['spy', 'secret agent', 'espionage'] },
+  { k: 'supervivencia', n: 'Supervivencia', kw: ['survival'] },
+  { k: 'comedia-negra', n: 'Comedia negra', kw: ['dark comedy', 'black comedy'] },
+  { k: 'coming-of-age', n: 'Coming of age', kw: ['coming of age'] },
+  { k: 'superheroes', n: 'Superhéroes', kw: ['superhero'] },
+  { k: 'slasher', n: 'Slasher', kw: ['slasher'] },
+  { k: 'comedias-romanticas', n: 'Comedias románticas', kw: ['romantic comedy', 'romcom'], gen: [35, 10749] },
+  { k: 'anime', n: 'Anime', kw: ['anime'], fn: p => p.idioma === 'JA' && (p.generosIds || []).includes(16) },
+  { k: 'musicales', n: 'Musicales', kw: ['musical'], gen: [10402] },
+  { k: 'zombis', n: 'Zombis', kw: ['zombie'] },
+  { k: 'distopia', n: 'Distopías', kw: ['dystopia'] },
+  { k: 'venganza', n: 'Venganza', kw: ['revenge'] },
+  { k: 'deportes', n: 'Deportes', kw: ['sport', 'boxing', 'basketball', 'football'] },
+  { k: 'prision', n: 'Cárcel y prisión', kw: ['prison', 'prisoner'] }
+];
+const pelisDeTema = t => peliculas.filter(p => (p.palabras || []).some(k => t.kw.some(w => norm(k.nombre).includes(w)))
+  || (t.gen && t.gen.every(g => (p.generosIds || []).includes(g))) || (t.fn && t.fn(p)));
+function temasLista() {
+  return TEMAS.map(t => { const l = pelisDeTema(t); return { ...t, l, n_: l.length }; }).filter(t => t.n_ >= 2);
+}
+const temaCol = id => {
+  const t = TEMAS.find(x => 't-' + x.k === String(id)); if (!t) return null;
+  let h = 0; for (const ch of t.k) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return { id: 't-' + t.k, nombre: t.n, a: 'hsl(' + h + ',62%,40%)', b: 'hsl(' + h + ',62%,9%)', tx: '#ffffff', tema: 'liso', patron: '',
+    anuncio: { titulo: '', texto: '', imagen: '', enlace: '' }, auto: false, peliculas: pelisDeTema(t).map(p => p.titulo) };
+};
+function pintarGenerosInicio() {                      // (conserva el nombre: ahora pinta las temáticas)
+  const box = H('gens'), w = H('gen-w'), L = temasLista(); box.replaceChildren();
   enlazarNavTiles('gens');
-  L.forEach(g => {
-    const c = colDeGenero(g), a = document.createElement('a'), n = g.n + (g.n === 1 ? ' película' : ' películas');
-    a.className = 'ctile t-liso genre-tile'; a.href = '#/c/' + c.id; a.setAttribute('aria-label', g.nombre + ', ' + n);
-    a.style.setProperty('--a', c.a); a.style.setProperty('--b', c.b); a.style.setProperty('--tx', '#ffffff');
-    a.append(el('span', 'genre-mark', marcaGenero(g.nombre)), el('span', 'wm', g.nombre), el('span', 'gc', n)); box.appendChild(a);
+  L.forEach(t => {
+    const a = document.createElement('a'), n = t.n_ + (t.n_ === 1 ? ' película' : ' películas');
+    const mejor = t.l.filter(p => p.fondo).sort((x, y) => (Number(y.rating) || 0) - (Number(x.rating) || 0))[0] || t.l[0];
+    a.className = 'tema-tile'; a.href = '#/c/t-' + t.k; a.setAttribute('aria-label', t.n + ', ' + n);
+    if (mejor && (mejor.fondo || mejor.poster)) a.style.backgroundImage = 'url("' + String(mejor.fondo || mejor.poster).replace('/w1280/', '/w780/') + '")';
+    a.append(el('span', 'tt', t.n)); box.appendChild(a);
   });
   w.hidden = modo === 'series' || !L.length;
 }
