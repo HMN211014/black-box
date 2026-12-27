@@ -660,7 +660,8 @@ function limpiarCam(lista) {
     if (!tmdb && !titulo) return;
     const k = camClave(tipo, tmdb, titulo); if (vistos.has(k)) return; vistos.add(k);
     const q = Math.max(0, Math.floor(Number(x.q)) || 0);
-    out.push({ tmdb, tipo, titulo, cam: x.cam ? 1 : 0, imax: x.imax ? 1 : 0, q: x.cam ? 0 : q });
+    const ini = Math.min(21600, Math.max(0, Math.floor(Number(x.ini)) || 0));      // segundos en que empieza la película (copias CAM con relleno al inicio)
+    out.push({ tmdb, tipo, titulo, cam: x.cam ? 1 : 0, imax: x.imax ? 1 : 0, q: x.cam ? 0 : q, ...(ini ? { ini } : {}) });
   });
   return out;
 }
@@ -684,8 +685,10 @@ async function aplicarCam(db, cambios) {
       else if (m && m.cam) { item.cam = 0; item.q = ahora; }
     }
     if (typeof c.imax === 'boolean') item.imax = c.imax ? 1 : 0;
+    const conIni = c.ini !== undefined && c.ini !== null && Number.isFinite(Number(c.ini));
+    if (conIni) item.ini = Math.min(21600, Math.max(0, Math.floor(Number(c.ini))));
     if (titulo) item.titulo = titulo;
-    if (!m && (typeof c.cam === 'boolean' || typeof c.imax === 'boolean')) lista.push(item);
+    if (!m && (typeof c.cam === 'boolean' || typeof c.imax === 'boolean' || conIni)) lista.push(item);
   }
   const v = limpiarCam(lista);
   await db.prepare('CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID').run();
@@ -1931,7 +1934,7 @@ async function manejar({ request, env, params, waitUntil }) {
         .bind(tmdb, titulo, tipo, link, version, actualizado, actualizado).run();
       if (tipo === 'serie' && (!ya || !ya.link))       // primera vez con plantilla = todas las temporadas (corregir el enlace después no cuenta)
         await db.prepare("UPDATE publicados SET novedades = json_set(novedades, '$.\"*\"', ?2) WHERE tmdb = ?1").bind(tmdb, actualizado).run();
-      if (typeof cuerpo.cam === 'boolean') await aplicarCam(db, [{ tmdb, tipo, titulo, cam: cuerpo.cam }]);       // si ya existía, se conservan sus capítulos sueltos
+      if (typeof cuerpo.cam === 'boolean' || cuerpo.inicio !== undefined) await aplicarCam(db, [{ tmdb, tipo, titulo, cam: cuerpo.cam, ini: cuerpo.inicio }]);       // si ya existía, se conservan sus capítulos sueltos
       if (cuerpo.introdb !== undefined) await guardarIntroDbTitulo(db, tmdb, tipo, titulo, cuerpo.introdb === true);
       let lista = null;
       if (cuerpo.correo) {
@@ -1971,7 +1974,7 @@ async function manejar({ request, env, params, waitUntil }) {
       if (!existe) return json({ error: 'Ese título ya no está registrado en la biblioteca.' }, 404);
       await db.prepare('UPDATE publicados SET version = ?2, actualizado = ?3 WHERE tmdb = ?1').bind(tmdb, version, Date.now()).run();
       const fila = await db.prepare('SELECT titulo, tipo FROM publicados WHERE tmdb = ?1').bind(tmdb).first();
-      if (typeof cuerpo.cam === 'boolean') await aplicarCam(db, [{ tmdb, tipo: fila.tipo, titulo: fila.titulo, cam: cuerpo.cam }]);
+      if (typeof cuerpo.cam === 'boolean' || cuerpo.inicio !== undefined) await aplicarCam(db, [{ tmdb, tipo: fila.tipo, titulo: fila.titulo, cam: cuerpo.cam, ini: cuerpo.inicio }]);
       return json({ tmdb, version, cam: camActiva(await leerCam(db), fila.tipo, tmdb, fila.titulo) });
     }
 
@@ -1983,7 +1986,7 @@ async function manejar({ request, env, params, waitUntil }) {
       const existe = await db.prepare('SELECT 1 AS x FROM publicados WHERE tmdb = ?1').bind(tmdb).first();
       if (!existe) return json({ error: 'Este título no está publicado desde Admin. Para agregarlo por primera vez necesitas su enlace.' }, 404);
       await db.prepare('UPDATE publicados SET titulo = ?2, tipo = ?3, version = ?4, actualizado = ?5 WHERE tmdb = ?1').bind(tmdb, titulo, tipo, version, Date.now()).run();
-      if (typeof cuerpo.cam === 'boolean') await aplicarCam(db, [{ tmdb, tipo, titulo, cam: cuerpo.cam }]);
+      if (typeof cuerpo.cam === 'boolean' || cuerpo.inicio !== undefined) await aplicarCam(db, [{ tmdb, tipo, titulo, cam: cuerpo.cam, ini: cuerpo.inicio }]);
       if (cuerpo.introdb !== undefined) await guardarIntroDbTitulo(db, tmdb, tipo, titulo, cuerpo.introdb === true);
       return json({ tmdb, titulo, tipo, version, actualizada: true });
     }

@@ -2428,6 +2428,7 @@ const peliculas = (window.PELICULAS_DB && window.PELICULAS_DB.length) ? window.P
     const m = mapa.get(clave(tipo, id, p.titulo)) || (id ? mapa.get(clave(tipo, 0, p.titulo)) : null);
     if (!m) return;
     p.cam = !!m.cam; p.imax = !!m.imax; if (!m.cam && m.q) p.camQuitado = Number(m.q) || 0;
+    p.ini = m.cam && Number(m.ini) > 0 ? Number(m.ini) : 0;                 // segundos en que de verdad empieza la película (relleno de la copia CAM)
   });
 })();
 /* Colecciones creadas desde el panel de admin: se suman a las de colecciones.js (si un id se repite, la versión del panel reemplaza a la del archivo en su mismo lugar; el archivo no se toca). */
@@ -3422,7 +3423,7 @@ function iniciar(p, url, sinHist) {
   tvPeli = p; tvUrl = url;
   fit = p.cam && opcGet('camFill', true) ? 'fill' : fitPreferido();
   const g = id ? null : leerProg()[p.titulo];
-  reanudar = g ? g.t : 0;
+  reanudar = g ? g.t : (!id && p.ini > 0 ? p.ini + 3 : 0);       // sin avance guardado, una copia CAM arranca donde empieza la película
   H('pt').textContent = p.tituloVista || p.titulo; H('per').hidden = true;
   actualEp = p.serie ? p : null; pl.classList.toggle('serie', !!actualEp); ocultarNxt(); actualizarNavEp();
   introDbPreparar(p);

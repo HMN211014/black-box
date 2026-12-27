@@ -396,6 +396,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
       </div></div>
       <label style="margin-top:12px">Audio / subtítulos<select id="s-version"><option value="latino" selected>Español latino</option><option value="subtitulada">Subtitulada</option></select></label>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="s-cam"> Es calidad CAM (grabada en cine): mostrar una etiqueta «CAM» sobre el póster</label>
+      <label id="s-ini-w" style="margin-top:12px" hidden>La película empieza en… (min:seg, opcional)<input id="s-ini" inputmode="numeric" autocomplete="off" placeholder="Ej. 2:30 (vacío = desde el inicio)"><small style="color:#a1a1a6;font-size:13px">Para copias CAM con relleno al inicio: «Ver ahora» arranca en ese momento. A quien ya lleva avance se le respeta su avance.</small></label>
       <label class="ck" style="margin-top:12px"><input type="checkbox" id="s-introdb"> Activar marcas de créditos (IntroDB + SkipDB) para este título</label>
       <div class="sdup" id="s-dup" hidden></div>
       <div id="s-eps" hidden style="margin-top:14px">
@@ -2255,15 +2256,20 @@ $('x-go').onclick = () => con($('x-go'), 'x-m', async () => {
       const camL = document.createElement('label'); camL.className = 'ck'; camL.style.marginTop = '10px';
       const camC = document.createElement('input'); camC.type = 'checkbox'; camC.checked = !!x.cam;
       camL.append(camC, document.createTextNode(' Es calidad CAM (grabada en cine): mostrar «CAM» sobre el póster'));
+      const iniL = document.createElement('label'); iniL.style.marginTop = '10px'; iniL.textContent = 'La película empieza en… (min:seg, opcional; solo CAM)';
+      const iniI = document.createElement('input'); iniI.inputMode = 'numeric'; iniI.placeholder = 'Ej. 2:30 (vacío = desde el inicio)'; iniL.appendChild(iniI);
+      const mostrarIni = () => { iniL.hidden = !camC.checked; }; camC.onchange = mostrarIni; mostrarIni();
+      admin({ op: 'cam_marcas' }).then(j => { const m = (j.items || []).find(z => camKeyAd(z.tipo, z.tmdb, z.titulo) === camKeyAd(x.tipo, x.tmdb, x.titulo)); if (m && m.ini && !iniI.value) iniI.value = segATiempo(m.ini); }).catch(() => {});
       const row = document.createElement('div'); row.className = 'row';
       const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Guardar';
       const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'g'; cancel.textContent = 'Cancelar'; cancel.onclick = () => { vf.remove(); vf = null; };
       save.onclick = () => con(save, 'x-m', async () => {
-        const j = await admin({ op: 'version_titulo', tmdb: x.tmdb, version: sel.value, cam: camC.checked });
+        const ini = camC.checked ? tiempoASeg(iniI.value) : 0; if (Number.isNaN(ini)) throw new Error('El tiempo debe verse como 2:30 o 1:02:30.');
+        const j = await admin({ op: 'version_titulo', tmdb: x.tmdb, version: sel.value, cam: camC.checked, inicio: ini });
         x.version = j.version; x.cam = !!j.cam; sm.textContent = detallePub(); vf.remove(); vf = null;
         msg('x-m', '«' + x.titulo + '» actualizada.', true);
       });
-      row.append(save, cancel); vf.append(tit, lab, camL, row); d.appendChild(vf);
+      row.append(save, cancel); vf.append(tit, lab, camL, iniL, row); d.appendChild(vf);
     };
     const px = document.createElement('button'); px.className = 'g'; px.type = 'button'; px.textContent = x.proximamente ? 'Publicar ahora' : 'Marcar Próximamente';
     px.onclick = () => con(px, 'x-m', async () => {
@@ -3358,8 +3364,14 @@ const camKeyAd = (tipo, tmdb, t) => (tipo === 'serie' ? 'serie' : 'pelicula') + 
 const camActivaAd = (lista, tipo, tmdb, t) => { const k = camKeyAd(tipo, tmdb, t), m = lista.find(x => camKeyAd(x.tipo, x.tmdb, x.titulo) === k); return !!(m && m.cam); };
 let sElegido = null, sTemps = [], sEps = {}, sCache = {}, sDupOk = true, sDupTxt = '';   // sEps: capítulos ya publicados de la serie elegida ("1x3" → enlace)
 const sTipo = () => sElegido && sElegido.media_type === 'tv' ? 'serie' : 'pelicula';
+const tiempoASeg = t => { const v = String(t || '').trim(); if (!v) return 0; if (/^\d+$/.test(v)) return +v; const m = v.match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2})$/); return m ? (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) : NaN; };
+const segATiempo = n => { n = Math.max(0, Math.floor(Number(n) || 0)); if (!n) return ''; const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), s = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+let sIniIni = 0;
+const sIniCambio = () => { const v = tiempoASeg($('s-ini').value); if (Number.isNaN(v)) throw new Error('El tiempo debe verse como 2:30 o 1:02:30.'); const cam = $('s-cam').checked; const n = cam ? v : 0; return (sCamOk && n !== sIniIni) ? { inicio: n } : {}; };
+const sIniMostrar = () => { $('s-ini-w').hidden = !$('s-cam').checked; };
+$('s-cam').addEventListener('change', sIniMostrar);
 const sCamCambio = () => (sCamOk && $('s-cam').checked !== sCamIni) ? { cam: $('s-cam').checked } : {};      // solo se manda si la cambiaste: si no, la etiqueta queda como estaba
-function sLimpiar() { sElegido = null; sTemps = []; sEps = {}; sCache = {}; sDupOk = true; $('s-dup').hidden = true; $('s-sel').hidden = true; $('s-introdb').checked = false; $('s-introdb').disabled = false; $('s-cam').checked = false; $('s-cam').disabled = false; sCamOk = false; }
+function sLimpiar() { sElegido = null; sTemps = []; sEps = {}; sCache = {}; sDupOk = true; $('s-dup').hidden = true; $('s-sel').hidden = true; $('s-introdb').checked = false; $('s-introdb').disabled = false; $('s-cam').checked = false; $('s-cam').disabled = false; sCamOk = false; $('s-ini').value = ''; sIniIni = 0; sIniMostrar(); }
 /* Buscador de TMDB reutilizable: escribe en inpId, pinta los resultados en resId y llama a alElegir(resultado) */
 function buscadorTmdb(inpId, resId, msgId, alElegir, marca) {
   let timer = null, n = 0;
@@ -3396,11 +3408,13 @@ function sElegir(r) {
   const serie = r.media_type === 'tv';
   const pub = (window.PELICULAS_EXTRA || []).find(x => Number(x.tmdb) === Number(r.id) && (x.tipo === 'serie') === serie);
   $('s-version').value = pub && pub.version === 'subtitulada' ? 'subtitulada' : 'latino';
-  sCamOk = false; sCamIni = false; $('s-cam').checked = false; $('s-cam').disabled = true;
+  sCamOk = false; sCamIni = false; sIniIni = 0; $('s-ini').value = ''; $('s-cam').checked = false; $('s-cam').disabled = true; sIniMostrar();
   admin({ op: 'cam_marcas' }).then(j => {                                      // la etiqueta CAM guardada de este título
     if (sElegido !== r) return;
     sCamIni = camActivaAd(j.items || [], serie ? 'serie' : 'pelicula', r.id, r.title || r.name);
-    $('s-cam').checked = sCamIni; $('s-cam').disabled = false; sCamOk = true;
+    const mk = (j.items || []).find(x => camKeyAd(x.tipo, x.tmdb, x.titulo) === camKeyAd(serie ? 'serie' : 'pelicula', r.id, r.title || r.name));
+    sIniIni = sCamIni && mk && mk.ini ? Number(mk.ini) : 0; $('s-ini').value = segATiempo(sIniIni);
+    $('s-cam').checked = sCamIni; $('s-cam').disabled = false; sCamOk = true; sIniMostrar();
   }).catch(() => { if (sElegido === r) $('s-cam').disabled = true; });
   $('s-introdb').checked = false; $('s-introdb').disabled = true;
   introdbAdminLeer().then(items => { if (sElegido === r) { $('s-introdb').checked = items.some(x => Number(x.tmdb) === Number(r.id) && x.tipo === (serie ? 'serie' : 'pelicula')); $('s-introdb').disabled = false; } }).catch(() => { if (sElegido === r) $('s-introdb').disabled = false; });
@@ -3523,8 +3537,8 @@ $('s-go').onclick = () => con($('s-go'), 's-m', async () => {
   const serie = sTipo() === 'serie';
   if (link && serie && !/\{(e|ee)\}/.test(link)) throw new Error('En una serie el enlace debe llevar {e} (capítulo) y {t} (temporada). Usa los botones de arriba.');
   const j = link
-    ? await admin({ op: 'publicar', titulo, tmdb: sElegido.id, tipo: sTipo(), link, version: $('s-version').value, ...sCamCambio(), introdb: $('s-introdb').checked })
-    : await admin({ op: 'actualizar_publicacion', titulo, tmdb: sElegido.id, tipo: sTipo(), version: $('s-version').value, ...sCamCambio(), introdb: $('s-introdb').checked });
+    ? await admin({ op: 'publicar', titulo, tmdb: sElegido.id, tipo: sTipo(), link, version: $('s-version').value, ...sCamCambio(), ...sIniCambio(), introdb: $('s-introdb').checked })
+    : await admin({ op: 'actualizar_publicacion', titulo, tmdb: sElegido.id, tipo: sTipo(), version: $('s-version').value, ...sCamCambio(), ...sIniCambio(), introdb: $('s-introdb').checked });
   introdbAdminCacheTitulo(sElegido.id, sTipo(), titulo, $('s-introdb').checked);
   msg('s-m', (j.actualizada || !link ? 'Actualizada sin cambiar el enlace: ' : 'Publicada: ') + titulo + '. En menos de un minuto aparece en la biblioteca.', true);
   sLimpiar();
