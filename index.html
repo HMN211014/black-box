@@ -2057,7 +2057,7 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
 <footer class="end"><b>Black BOX</b><span>Tu colección de películas</span><small>Datos e imágenes de TMDB. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</small><button class="hapt-sw" id="hapt-sw" type="button" role="switch" aria-checked="true" hidden>Vibración al tocar: activada</button></footer>
 
 <div id="player" hidden>
-  <video id="pv" playsinline preload="auto" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
+  <video id="pv" playsinline webkit-playsinline x-webkit-airplay="allow" preload="auto" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
   <div id="pdrive"></div>
   <div class="spin"></div>
   <div class="perr" id="per" hidden></div>
@@ -3765,6 +3765,8 @@ let tvCastNativo = { playerState: 'IDLE', currentTime: 0, duration: 0, volume: 1
 const castNativo = () => !!window.bbCastNative;
 const airOk = typeof V.webkitShowPlaybackTargetPicker === 'function';
 const remOk = !!(V.remote && typeof V.remote.prompt === 'function');
+V.disableRemotePlayback = false;
+let castCarga = 'pendiente';
 const urlAbs = u => { try { return new URL(u, location.href).href; } catch (e) { return u; } };
 const mimeDe = u => /\.m3u8(\?|$)/i.test(u) ? 'application/x-mpegURL' : /\.webm(\?|$)/i.test(u) ? 'video/webm' : /\.mkv(\?|$)/i.test(u) ? 'video/x-matroska' : 'video/mp4';
 const sesion = () => { try { return cast.framework.CastContext.getInstance().getCurrentSession(); } catch (e) { return null; } };
@@ -3794,12 +3796,24 @@ function iniciarCast() {
     castOk = true;
   } catch (err) { castOk = false; }
 }
-window.__onGCastApiAvailable = ok => { if (ok) iniciarCast(); };
-if (!airOk && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) { // Cast en Android app lo atiende el SDK nativo
+window.__onGCastApiAvailable = ok => {
+  castCarga = ok ? 'lista' : 'no disponible';
+  if (ok) iniciarCast();
+};
+function cargarCastWeb() {
+  if (castCarga === 'cargando' || castOk || castNativo()) return;
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return;
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    castCarga = 'no disponible'; return;
+  }
+  castCarga = 'cargando';
   const sc = document.createElement('script'); sc.async = true;
   sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+  sc.onerror = () => { castCarga = 'error'; sc.remove(); };
+  sc.onload = () => sc.remove();
   document.head.appendChild(sc);
 }
+cargarCastWeb();
 async function enviarACast(ses, t) {
   const url = urlAbs(tvUrl);
   if (castNativo()) {
@@ -3999,7 +4013,13 @@ cpv.addEventListener('input', () => {
 cps.addEventListener('input', () => { tvArrastra = true; pintarPanel(); });
 cps.addEventListener('change', () => { const v = +cps.value; tvArrastra = false; tvIr(v); });
 H('cpb').onclick = () => cerrarPlayer();
-H('cpstop').onclick = () => salirTv(true);
+H('cpstop').onclick = () => {
+  if (tvModo === 'el' && V.webkitCurrentPlaybackTargetIsWireless && airOk) {
+    tvAviso('En AirPlay, selecciona este dispositivo para volver al teléfono.');
+    pedirAir(); return;
+  }
+  salirTv(true);
+};
 tvp.addEventListener('click', e => e.stopPropagation());
 tvs.addEventListener('click', e => { e.stopPropagation(); if (e.target === tvs) tvs.hidden = true; });
 
@@ -4077,7 +4097,11 @@ async function pedirCast() {
     if (err && err !== 'cancel') tvAviso(err === 'receiver_unavailable' ? 'No se encontró ninguna TV. Revisa que estén en la misma red Wi-Fi.' : 'No se pudo conectar con la TV (' + err + ').');
   } catch (e) { tvAviso('No se pudo conectar con la TV.'); }
 }
-function pedirAir() { try { V.webkitShowPlaybackTargetPicker(); } catch (e) { tvAviso('No se pudo abrir AirPlay.'); } }
+function pedirAir() {
+  if (!airOk || pl.hidden || !tvPeli || driveId(tvUrl)) return;
+  try { V.webkitShowPlaybackTargetPicker(); }
+  catch (e) { tvAviso('No se pudo abrir AirPlay. Usa Safari y conecta la TV a la misma red Wi-Fi.'); }
+}
 function pedirRem() {
   V.remote.prompt().catch(e => {
     if (e && e.name === 'NotAllowedError') return;
@@ -4100,8 +4124,9 @@ function abrirTv() {
   const castDisponible = castOk || castNativo();
   H('tver').textContent = drive ? 'Este video está en Google Drive y no se puede transmitir. Usa un enlace directo (.mp4).' : '';
   cont.append(
-    opcionTv('Chromecast y Google TV', castDisponible ? 'Android TV, Google TV y TV con Chromecast integrado' : 'Disponible en Chrome (Android o PC)', () => { tvs.hidden = true; pedirCast(); }, drive || !castDisponible),
-    opcionTv('AirPlay', airOk ? 'Apple TV y TV con AirPlay (Samsung, LG, Sony…)' : 'Disponible en iPhone, iPad y Safari', () => { tvs.hidden = true; pedirAir(); }, drive || !airOk));
+    opcionTv('Google Cast / Chromecast', castDisponible ? 'Envía solo el video a un Chromecast o TV compatible. Controla desde aquí.' : 'Requiere Chrome compatible y un receptor Google Cast.', () => { tvs.hidden = true; pedirCast(); }, drive || !castDisponible),
+    opcionTv('AirPlay', airOk ? 'Envía solo el video a una Samsung con AirPlay en la misma red.' : 'Abre la página en Safari en un dispositivo Apple compatible.', () => { tvs.hidden = true; pedirAir(); }, drive || !airOk));
+  if (!drive && !castDisponible && castCarga === 'error') cont.append(opcionTv('Reintentar Google Cast', 'Volver a cargar el selector de dispositivos', () => { cargarCastWeb(); tvs.hidden = true; tvAviso('Cargando Google Cast. Abre el selector de nuevo en unos segundos.'); }));
   if (remOk && !castDisponible && !airOk) cont.append(opcionTv('Pantalla del navegador', 'Elige una TV o pantalla cercana', () => { tvs.hidden = true; pedirRem(); }, drive));
   if (window.bbTv) cont.append(opcionTv('Samsung, LG, Sony y otras (DLNA)', 'Transmite sin duplicar la pantalla: la TV reproduce sola y puedes apagar el teléfono', buscarDlna, drive));
   cont.append(opcionTv('Otras TV (Samsung, LG…)', 'Enlace para apps DLNA o para abrir en la TV', () => { H('tvotras').hidden = !H('tvotras').hidden; }));
