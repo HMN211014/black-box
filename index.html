@@ -144,6 +144,12 @@ body{-webkit-user-select:none;user-select:none}
 
 /* Aviso de descarga: cristal líquido a juego con la barra superior */
 #download-modal[hidden]{display:none}
+#gratis-aviso[hidden],#gratis-modal[hidden]{display:none!important}
+#gratis-telegram[hidden],#gratis-sin-telegram[hidden]{display:none!important}
+#gratis-aviso{position:fixed;z-index:65;right:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 36px));padding:18px;border-radius:22px;background:rgba(29,30,37,.94);border:1px solid #ffffff30;box-shadow:0 12px 40px #0008;backdrop-filter:blur(20px);color:#fff}
+#gratis-aviso h3{font-size:18px;margin:0 26px 6px 0}#gratis-aviso p{font-size:14px;line-height:1.45;color:#d1d1d6;margin:0 0 12px}#gratis-aviso-cerrar{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#ccc;font-size:20px;cursor:pointer}
+#gratis-modal{position:fixed;inset:0;z-index:1001;display:grid;place-items:center;padding:22px;background:#000a;backdrop-filter:blur(10px)}
+#ddownload.bloqueado{opacity:.55}
 #download-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .download-dialog{width:min(100%,440px);padding:28px;border-radius:26px;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.09));border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 80px rgba(0,0,0,.6)}
 .download-dialog h2{margin:0 0 12px;font-size:clamp(22px,5vw,28px);letter-spacing:-.03em}
@@ -1843,6 +1849,16 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
 </script>
 </head>
 <body>
+<aside id="gratis-aviso" hidden aria-label="Sugerencia de cuenta">
+  <button id="gratis-aviso-cerrar" type="button" aria-label="Cerrar sugerencia">✕</button>
+  <h3>Guarda tu progreso</h3><p>Disfruta el plan Gratis sin cuenta. Crea una cuenta para sincronizar tus películas y continuar en otros dispositivos.</p>
+  <button class="btn primary" id="gratis-crear" type="button">Crear cuenta gratis</button>
+</aside>
+<div id="gratis-modal" hidden><section class="download-dialog" role="dialog" aria-modal="true" aria-labelledby="gratis-titulo">
+  <h2 id="gratis-titulo">Descargas del plan Básico</h2><p>La descarga está disponible con la suscripción Básica y Plus. Contacta nuestro Telegram para obtener el plan Básico.</p>
+  <div class="download-actions"><button class="btn ghost" id="gratis-cerrar" type="button">Cerrar</button><a class="btn primary" id="gratis-telegram" target="_blank" rel="noopener noreferrer" hidden>Contacta nuestro Telegram</a></div>
+  <p id="gratis-sin-telegram" hidden>El contacto de Telegram aún no está configurado.</p>
+</section></div>
 <div id="share-denied" hidden>
   <section class="download-dialog" role="alertdialog" aria-modal="true" aria-labelledby="share-denied-title" aria-describedby="share-denied-message">
     <h2 id="share-denied-title">Enlace no disponible</h2>
@@ -3411,6 +3427,7 @@ async function horizontal() {
   }
 }
 function iniciar(p, url, sinHist) {
+  H('gratis-aviso').hidden = true;
   limpiarSugerencia(true);
   reproduccionContada = false;
   const id = driveId(url);
@@ -5211,10 +5228,12 @@ function filaEp(p, t, d) {
   c.append(mk('b', '', d.e + '. ' + (d.nombre || 'Episodio ' + d.e)), m);
   if (d.desc) c.appendChild(mk('span', 'epd', d.desc));
   const enlaceEp = linkEp(p, t, d.e);
-  if (puedeDescargarEp(p, enlaceEp)) {                // botón de descarga a un costado del capítulo (mismo icono de cristal que en películas)
-    const x = mk('span', 'epdl'); x.setAttribute('role', 'button'); x.tabIndex = 0; x.setAttribute('aria-label', 'Descargar capítulo ' + d.e); x.title = 'Descargar capítulo';
+  if (enlaceEp) {
+    const permitido = puedeDescargarEp(p, enlaceEp);
+    const x = mk('span', 'epdl'); x.setAttribute('role', 'button'); x.tabIndex = 0; x.setAttribute('aria-label', permitido ? 'Descargar capítulo ' + d.e : 'Descarga disponible desde Básico'); x.title = permitido ? 'Descargar capítulo' : 'Disponible en Básico';
+    if (!permitido) x.style.opacity = '.5';
     x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg>';
-    const ir = e => { e.preventDefault(); e.stopPropagation(); if (x.dataset.o) return; x.dataset.o = '1'; x.classList.add('espera'); descargarPelicula(p, x, { link: enlaceEp, titulo: p.titulo + ' · T' + t + ' E' + d.e }).finally(() => { delete x.dataset.o; x.classList.remove('espera'); }); };
+    const ir = e => { e.preventDefault(); e.stopPropagation(); if (!permitido) { mostrarDescargaBasica(); return; } if (x.dataset.o) return; x.dataset.o = '1'; x.classList.add('espera'); descargarPelicula(p, x, { link: enlaceEp, titulo: p.titulo + ' · T' + t + ' E' + d.e }).finally(() => { delete x.dataset.o; x.classList.remove('espera'); }); };
     x.addEventListener('click', ir); x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') ir(e); });
     c.appendChild(x);
   }
@@ -5293,6 +5312,15 @@ function pintarSerie(p) {
 })();
 
 const DESCARGA_LIMITE = 2_000_000_000;
+function mostrarDescargaBasica() {
+  const modal = H('gratis-modal'), enlace = H('gratis-telegram'), url = window.TELEGRAM_CONTACTO || '';
+  enlace.hidden = !url; if (url) enlace.href = url; else enlace.removeAttribute('href');
+  H('gratis-sin-telegram').hidden = !!url; modal.hidden = false; H('gratis-cerrar').focus();
+}
+function cerrarDescargaBasica() { H('gratis-modal').hidden = true; }
+H('gratis-cerrar').onclick = cerrarDescargaBasica;
+H('gratis-modal').addEventListener('click', e => { if (e.target === H('gratis-modal')) cerrarDescargaBasica(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !H('gratis-modal').hidden) { e.stopPropagation(); cerrarDescargaBasica(); } });
 const bytesHumanos = n => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let x = n, i = 0; while (x >= 1000 && i < u.length - 1) { x /= 1000; i++; } return (i ? x.toFixed(2) : Math.round(x)) + ' ' + u[i]; };
 function confirmarDescarga(mensaje) {
   const modal = H('download-modal'), texto = H('download-message'), aceptar = H('download-accept'), cancelar = H('download-cancel');
@@ -5359,7 +5387,10 @@ function pintarDetalle(p) {
   H('dgen').textContent = (p.genero || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 3).join(' · ');
   H('dplayt').textContent = etiquetaPlay(p);
   H('dplay').disabled = !p.link; H('dplay').onclick = () => reproducir(p);
-  if (window.bbEstadoGuardar) window.bbEstadoGuardar(); const descarga = H('ddownload'); descarga.hidden = !puedeDescargarPelicula(p); descarga.disabled = false; descarga.onclick = () => descargarPelicula(p, descarga);
+  if (window.bbEstadoGuardar) window.bbEstadoGuardar(); const descarga = H('ddownload'), permitido = puedeDescargarPelicula(p);
+  descarga.hidden = serie || !p.link; descarga.disabled = false; descarga.classList.toggle('bloqueado', !permitido);
+  descarga.title = permitido ? 'Descargar película' : 'Descarga disponible en Básico'; descarga.setAttribute('aria-label', descarga.title);
+  descarga.onclick = () => permitido ? descargarPelicula(p, descarga) : mostrarDescargaBasica();
   const ch = H('dchips'); ch.replaceChildren();
   if (p.anio) ch.appendChild(mk('span', '', p.anio));
   if (p.minutos || p.duracion) ch.appendChild(mk('span', '', p.minutos ? fmtMin(p.minutos) : p.duracion));
@@ -5562,14 +5593,14 @@ let uModo = 'entrar', uPush = 0;
 /* ---------- Planes y acceso por tiempo ----------
    Cada cuenta tiene una fecha de vencimiento (la manejas en /admin.html con códigos canjeables).
    Sin acceso vigente no se puede reproducir y se muestran los planes.  Cambia aquí los textos y precios. */
-const PANTALLA_ACCESO = 'app';        // 'app' = pantalla de inicio de sesión a pantalla completa solo en la app · 'siempre' = también en el navegador · 'nunca' = como antes
+const PANTALLA_ACCESO = 'nunca';
 const ACCESO_POR_CUENTA = true;       // false = no se pide cuenta ni tiempo para ver (todo como antes)
 const CONTACTO_URL = '';              // enlace para pedir un código (por ejemplo WhatsApp: https://wa.me/52XXXXXXXXXX). Vacío = no se muestra el botón
 const PLANES = [
   { id: 'gratis', nombre: 'Gratis', precio: 'Gratis', etiqueta: '',
-    items: ['Acceso al catálogo disponible', 'Sin fecha de vencimiento', 'Puede incluir anuncios'] },
+    items: ['Ver el catálogo con o sin cuenta', 'Cuenta opcional para sincronizar el progreso', 'Descargas disponibles desde Básico'] },
   { id: 'basico', nombre: 'Básico', precio: 'Próximamente', etiqueta: '',
-    items: ['Acceso a todo el catálogo disponible', 'Tu progreso guardado en tu cuenta'] },
+    items: ['Acceso a todo el catálogo disponible', 'Tu progreso guardado en tu cuenta', 'Descarga películas y capítulos'] },
   { id: 'plus', nombre: 'Plus', precio: 'Próximamente', etiqueta: 'Incluye pedidos',
     items: ['Todo lo del plan Básico', 'Solicita películas específicas'] },
   { id: 'pedidos', nombre: 'Películas por pedido', precio: 'Acorde a tu proveedor', etiqueta: '',
@@ -5582,14 +5613,12 @@ const puedeDescargarPelicula = p => {
   if (limiteCorto) return false;
   if (!p || p.tipo === 'serie' || !p.link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
-  const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));
-  return plan || compartido;
+  return plan;
 };
 const puedeDescargarEp = (p, link) => {              // capítulos de una serie: mismas reglas que las películas
   if (limiteCorto || !p || !link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
-  const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));
-  return plan || compartido;
+  return plan;
 };
 const porVales = () => ACCESO_POR_CUENTA && U.servicio === true && !!U.acceso && U.acceso.canje === true && !uVigente();   // plan "Películas por pedido": cada código es un vale por una película
 const soloLista = () => ACCESO_POR_CUENTA && U.servicio === true && ((uVigente() && U.acceso.plan === 'pedidos') || porVales());   // plan "Películas por pedido": solo reproduce lo de su lista
@@ -5599,7 +5628,7 @@ const cuentaOk = p => ACCESO_POR_CUENTA && U.servicio === true && (enLista(p) ||
 let pruebaHasta = 0;
 try { const o = JSON.parse(localStorage.getItem('bbprueba')); if (o && o.token && o.hasta > Date.now()) pruebaHasta = o.hasta; } catch (e) {}
 const pruebaActiva = () => ACCESO_POR_CUENTA && !U.correo && pruebaHasta > Date.now();
-const puedeVer = p => (vistaCompartida && permiteVistaCompartida(p)) || !ACCESO_POR_CUENTA || U.servicio !== true || cuentaOk(p) || pruebaActiva();   // el enlace habilita solo su colección o serie
+const puedeVer = p => (vistaCompartida && permiteVistaCompartida(p)) || !ACCESO_POR_CUENTA || U.servicio !== true || cuentaOk(p) || pruebaActiva() || (!tokenCompartido && !soloLista());
 window.bbCand = p => soloLista() && !enLista(p);                              // ¿lleva candado en la biblioteca?
 function marcarCandados() {
   [tarjetas, tarjetasC].forEach(m => m.forEach((b, p) => b.classList.toggle('lk', !!window.bbCand(p))));
@@ -5615,7 +5644,7 @@ function pintarAnuncio() {
   const tok = ++anunTok;
   clearInterval(anunTimer); anunTimer = 0;
   const cfg = window.ANUNCIOS_EXTRA || {}, lista = Array.isArray(cfg.items) ? cfg.items.filter(x => x && (x.titulo || x.imagen)) : [], g = cfg.google || {};
-  const gratis = ACCESO_POR_CUENTA && U.servicio === true && !!U.correo && !!U.acceso && U.acceso.plan === 'gratis' && cfg.activo === true;
+  const gratis = ACCESO_POR_CUENTA && U.servicio === true && (!U.correo || !U.acceso || U.acceso.plan === 'gratis') && cfg.activo === true;
   const google = gratis && !!window.bbAds && window.bbAds.disponible(g);
   if (!google && window.bbAds) window.bbAds.ocultar();
   const propios = () => {
@@ -5636,7 +5665,14 @@ function pintarAnuncio() {
   if (!google) { propios(); return; }
   window.bbAds.mostrar(w, g).then(ok => { if (tok === anunTok && !ok) { window.bbAds.ocultar(); propios(); } }).catch(() => { if (tok === anunTok) propios(); });
 }
-function uPlan() { marcarCandados(); pintarAnuncio(); if (!vistas.ped.hidden) pintarPedidos(); if (detActual && !vistas.det.hidden) pintarDetalle(detActual); }     // se llama cada vez que cambia el plan o la lista de la cuenta
+function uPlan() { if (U.correo) H('gratis-aviso').hidden = true; marcarCandados(); pintarAnuncio(); if (!vistas.ped.hidden) pintarPedidos(); if (detActual && !vistas.det.hidden) pintarDetalle(detActual); }
+function sugerirCuentaGratis() {
+  if (U.correo || U.servicio !== true || tokenCompartido || !pl.hidden || !H('sheet').hidden || !H('planes').hidden || H('acceso').classList.contains('on')) return;
+  try { if (sessionStorage.getItem('bb-aviso-cuenta')) return; sessionStorage.setItem('bb-aviso-cuenta', '1'); } catch (e) {}
+  H('gratis-aviso').hidden = false;
+}
+H('gratis-aviso-cerrar').onclick = () => { H('gratis-aviso').hidden = true; };
+H('gratis-crear').onclick = () => { H('gratis-aviso').hidden = true; uModo = 'registro'; hoja(uVistaAcceso()); };
 const uDias = () => Math.max(0, Math.ceil((U.acceso.vence - Date.now()) / 86400000));
 const uPlanNombre = id => (PLANES.find(x => x.id === id) || {}).nombre || 'Básico';
 const uFechaLarga = t => new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -5664,7 +5700,8 @@ function abrirPlanes(motivo, p, ep) {      // motivo: 'sinsesion' | 'vencido' | 
   const ir = el('button', 'sbtn', motivo === 'nolista' ? 'Ir a Pedidos' : U.correo ? 'Canjear un código' : 'Iniciar sesión o crear cuenta'); ir.type = 'button';
   ir.onclick = () => { cerrarPlanes(); if (motivo === 'nolista') irA('pedidos'); else abrirAjustes(); };
   acc.appendChild(ir);
-  if (CONTACTO_URL) { const a = el('a', 'sbtn sec', 'Pedir mi código'); a.href = CONTACTO_URL; a.target = '_blank'; a.rel = 'noopener'; acc.appendChild(a); }
+  const contacto = window.TELEGRAM_CONTACTO || CONTACTO_URL;
+  if (contacto) { const a = el('a', 'sbtn sec', 'Contacta nuestro Telegram'); a.href = contacto; a.target = '_blank'; a.rel = 'noopener noreferrer'; acc.appendChild(a); }
   H('pl-wrap').replaceChildren(top, ...cards, acc);
   H('planes').hidden = false;
 }
@@ -6150,7 +6187,7 @@ function abrirMenuPerfil() {
   const ic = el('span', 'pm-ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.5" r="3.2"/><path d="M5.8 18.6c1.4-2.4 3.7-3.6 6.2-3.6s4.8 1.2 6.2 3.6"/></svg>';
   aj.append(ic, el('span', 'pm-n', 'Ajustes del perfil')); aj.onclick = () => { cerrarMenuPerfil(); abrirAjustes(); };
   const descargas = el('button', 'pm-fila'); descargas.type = 'button'; const icDescargas = el('span', 'pm-ic'); icDescargas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></svg>';
-  descargas.append(icDescargas, el('span', 'pm-n', 'Descargas')); descargas.onclick = () => { cerrarMenuPerfil(); irA('descarga'); };
+  descargas.append(icDescargas, el('span', 'pm-n', 'Descargas')); descargas.onclick = () => { cerrarMenuPerfil(); if (!U.correo || !uVigente() || !['basico', 'plus'].includes(U.acceso?.plan)) mostrarDescargaBasica(); else irA('descarga'); };
   m.append(descargas);
   m.append(aj); ov.append(m); document.body.append(ov);
   const r = H('ajustes').getBoundingClientRect(), abajo = r.top > innerHeight / 2;           // debajo del botón (arriba a la derecha) o encima si el botón está abajo
@@ -6453,7 +6490,8 @@ function abrirPedPlus() {                 // ventana flotante al entrar a Pedido
   const canje = el('button', 'sbtn', 'Canjear un código'); canje.type = 'button';
   canje.onclick = () => { cerrarPedPlus(); abrirAjustes(); };
   const nodo = [tag, el('h2', '', 'Actualiza a Plus para pedir'), el('p', '', actual + ' Con Plus puedes solicitar las películas que no estén en la biblioteca. También puedes canjear un código por una película con el plan Películas por pedido.'), pasos, canje];
-  if (CONTACTO_URL) { const a = el('a', 'sbtn sec', 'Pedir mi código'); a.href = CONTACTO_URL; a.target = '_blank'; a.rel = 'noopener'; nodo.push(a); }
+  const contacto = window.TELEGRAM_CONTACTO || CONTACTO_URL;
+  if (contacto) { const a = el('a', 'sbtn sec', 'Contacta nuestro Telegram'); a.href = contacto; a.target = '_blank'; a.rel = 'noopener noreferrer'; nodo.push(a); }
   const no = el('button', 'pl-link', 'Ahora no'); no.type = 'button'; no.onclick = cerrarPedPlus; nodo.push(no);
   H('pp-box').replaceChildren(...nodo);
   H('pedplus').hidden = false;
@@ -6623,7 +6661,7 @@ async function retomarSesion() {
 }
 (async () => {
   try { if (!(await retomarSesion())) U.servicio = false; }
-  finally { decidirAcceso(); setTimeout(mensajeEmergenteMostrar, 1200); }
+  finally { decidirAcceso(); setTimeout(mensajeEmergenteMostrar, 1200); setTimeout(sugerirCuentaGratis, 6000); }
 })();
 /* Si no se pudo al abrir, se reintenta al volver la conexión o al volver a la app. */
 const reintentarSesion = async () => {

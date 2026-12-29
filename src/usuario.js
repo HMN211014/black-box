@@ -22,6 +22,13 @@ function cupoPlus(acc, mios) {
 const PLANES_SIN_VENCE = ['gratis', 'distribuidor'];          // planes cuyo tiempo nunca se acaba (no usan días)
 const SIN_FIN = 4102444800000;                                // 1 de enero de 2100: fecha "infinita" que se guarda en vence
 const ANUNCIOS_MAX = 10;
+function telegramValido(valor) {
+  try {
+    const u = new URL(String(valor || '').trim());
+    if (u.protocol !== 'https:' || !['t.me', 'telegram.me'].includes(u.hostname.toLowerCase()) || u.username || u.password || u.port || u.pathname === '/') return '';
+    return u.href;
+  } catch (e) { return ''; }
+}
 const LETRAS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), {
@@ -1518,7 +1525,9 @@ async function manejar({ request, env, params, waitUntil }) {
     try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'anuncios'").first(); if (r && r.valor) anun = limpiarAnuncios(JSON.parse(r.valor)); } } catch (e) {}
     anun = { activo: anun.activo, items: anun.items.filter(x => x.activo), google: anun.google };
     const js ='window.ANUNCIOS_EXTRA=' + JSON.stringify(anun).replace(/</g, '\\u003c') + ';window.PELICULAS_EXTRA=' + JSON.stringify(items).replace(/</g, '\\u003c') + ';window.COLECCIONES_EXTRA=' + JSON.stringify(cols).replace(/</g, '\\u003c') + ';window.COLECCIONES_ORDEN=' + JSON.stringify(ordenCols) + ';window.SECCIONES_EXTRA=' + JSON.stringify(secs).replace(/</g, '\\u003c') + ';window.TEMATICAS_EXTRA=' + JSON.stringify(tem).replace(/</g, '\\u003c') + ';window.ACCESO_EXTRA=' + JSON.stringify(acc).replace(/</g, '\\u003c') + ';window.EFECTOS_EXTRA=' + JSON.stringify(efe).replace(/</g, '\\u003c') + ';window.INTERACCIONES_EXTRA=' + JSON.stringify(inter).replace(/</g, '\\u003c') + ';window.INTRODB_EXTRA=' + JSON.stringify(introdb).replace(/</g, '\\u003c') + ';window.INTRODB_AVISO_EXTRA=' + JSON.stringify(introdbAviso) + ';window.SUGERENCIA_EXTRA=' + JSON.stringify(sug).replace(/</g, '\\u003c') + ';window.MENSAJE_EMERGENTE=' + JSON.stringify(mensajeEmergente).replace(/</g, '\\u003c') + ';window.BANNER_EXTRA=' + JSON.stringify(ban).replace(/</g, '\\u003c') + ';window.BANNER_AJUSTES=' + JSON.stringify(banAj) + ';window.TV_HOME_AJUSTES=' + JSON.stringify(tvHome) + ';window.BANNER_EXCLUIDOS=' + JSON.stringify(banEx).replace(/</g, '\\u003c') + ';window.BANNER_AZAR_ANIO=' + (banAnio ? 'true' : 'false') + ';window.CAM_EXTRA=' + JSON.stringify(camEx).replace(/</g, '\\u003c') + ';';
-    return new Response(js, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
+    let telegram = '';
+    try { if (db) { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'telegram_contacto'").first(); telegram = telegramValido(r && r.valor); } } catch (e) {}
+    return new Response('window.TELEGRAM_CONTACTO=' + JSON.stringify(telegram) + ';' + js, { headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
 
   /* ---- Administración ---- */
@@ -2207,6 +2216,18 @@ async function manejar({ request, env, params, waitUntil }) {
       return json({ ok: true, items });
     }
 
+    if (cuerpo.op === 'telegram_contacto') {
+      let enlace = '';
+      try { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'telegram_contacto'").first(); enlace = telegramValido(r && r.valor); } catch (e) {}
+      return json({ enlace });
+    }
+    if (cuerpo.op === 'guardar_telegram_contacto') {
+      const entrada = String(cuerpo.enlace || '').trim(), enlace = telegramValido(entrada);
+      if (entrada && !enlace) return json({ error: 'Usa un enlace https://t.me/ de Telegram válido.' }, 400);
+      await db.prepare('CREATE TABLE IF NOT EXISTS meta (clave TEXT PRIMARY KEY, valor TEXT) WITHOUT ROWID').run();
+      await db.prepare("INSERT INTO meta (clave, valor) VALUES ('telegram_contacto', ?1) ON CONFLICT(clave) DO UPDATE SET valor = ?1").bind(enlace).run();
+      return json({ ok: true, enlace });
+    }
     if (cuerpo.op === 'anuncios') {
       let v = limpiarAnuncios({});
       try { const r = await db.prepare("SELECT valor FROM meta WHERE clave = 'anuncios'").first(); if (r && r.valor) v = limpiarAnuncios(JSON.parse(r.valor)); } catch (e) {}

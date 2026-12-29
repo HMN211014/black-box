@@ -303,6 +303,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <button type="button" data-g="tematicas">Temáticas del inicio</button>
     <button type="button" data-g="acceso">Pantalla de acceso</button>
     <button type="button" data-g="anuncios">Anuncios (plan Gratis)</button>
+    <button type="button" data-g="telegram">Contacto Telegram</button>
     <button type="button" data-g="efectos">Efectos</button>
     <button type="button" data-g="interacciones">Interacciones</button>
     <button type="button" data-g="sugerencia">Sugerencia</button>
@@ -844,6 +845,13 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
   </div>
 
 
+  <div class="c w" data-g="telegram">
+    <h2>Contacto Telegram</h2>
+    <p class="s">Este enlace aparece en el aviso de descargas del plan Básico para visitantes y cuentas del plan Gratis.</p>
+    <label>Enlace de Telegram<input id="tg-enlace" type="url" placeholder="https://t.me/tu_usuario" maxlength="500"></label>
+    <div class="row"><button id="tg-guardar" type="button">Guardar enlace</button><button class="g" id="tg-cargar" type="button">Cargar guardado</button></div>
+    <p class="m" id="tg-m" hidden></p>
+  </div>
   <div class="c w" data-g="anuncios">
     <h2>Anuncios del plan Gratis</h2>
     <p class="s">Las cuentas con plan <b>Gratis</b> ven estos anuncios en el inicio de la app (los otros planes nunca los ven). Con el interruptor apagado o sin anuncios, el plan Gratis se ve sin publicidad. Las imágenes y los enlaces deben empezar con https://</p>
@@ -1852,6 +1860,17 @@ $('ac-cargar').onclick = () => con($('ac-cargar'), 'ac-m', async () => {
 $('ac-go').onclick = () => con($('ac-go'), 'ac-m', async () => {
   await admin({ op: 'guardar_acceso', acceso: { logo: $('ac-logo').value, titulo: $('ac-titulo').value, subtitulo: $('ac-sub').value, canje: $('ac-canje').value, explorar: $('ac-exp').value, brillo: $('ac-brillo').value } });
   msg('ac-m', 'Guardado. En la app se actualiza en menos de un minuto.', true);
+});
+
+async function tgCargar() {
+  const j = await admin({ op: 'telegram_contacto' });
+  $('tg-enlace').value = j.enlace || '';
+}
+document.querySelector('#nav button[data-g="telegram"]').addEventListener('click', () => con($('tg-cargar'), 'tg-m', async () => { await tgCargar(); }));
+$('tg-cargar').onclick = () => con($('tg-cargar'), 'tg-m', async () => { await tgCargar(); msg('tg-m', 'Enlace cargado.', true); });
+$('tg-guardar').onclick = () => con($('tg-guardar'), 'tg-m', async () => {
+  const j = await admin({ op: 'guardar_telegram_contacto', enlace: $('tg-enlace').value });
+  $('tg-enlace').value = j.enlace || ''; msg('tg-m', 'Contacto guardado.', true);
 });
 
 /* ---- Anuncios del plan Gratis ---- */

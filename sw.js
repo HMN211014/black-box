@@ -1,4 +1,4 @@
-const CACHE = "blackbox-v7";
+const CACHE = "blackbox-v8";
 const IMGS = "blackbox-img-v1";   // pósters y fotos de TMDB: se guardan para que la segunda vez salgan al instante
 const MAX_IMGS = 800;
 let puestas = 0;   // al subir de versión se borran las cachés anteriores (incluida la de /api/usuario/yo)
