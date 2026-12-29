@@ -4118,17 +4118,31 @@ function armarOtras(drive) {
   p.textContent = 'Smart View (Samsung) duplica la pantalla: el teléfono tiene que quedarse encendido. Para transmitir sin duplicar usa Chromecast, AirPlay o una app DLNA.';
   o.appendChild(p);
 }
+function abrirSamsung() {
+  const cont = H('tvopts'), drive = !!driveId(tvUrl), castDisponible = castOk || castNativo();
+  cont.innerHTML = ''; H('tvotras').hidden = true;
+  H('tver').textContent = drive ? 'Este video de Google Drive no se puede transmitir.' : 'Conecta la TV y el teléfono a la misma red Wi-Fi.';
+  if (window.bbTv) cont.append(opcionTv('Samsung por DLNA', 'Busca la TV desde la app Black BOX y controla el video aquí.', buscarDlna, drive));
+  else cont.append(opcionTv('Samsung por DLNA', 'Disponible desde la app Android de Black BOX con DLNA integrado.', () => {}, true));
+  cont.append(opcionTv('Samsung con Google Cast', 'Requiere Google Cast integrado o un Chromecast conectado.', () => { tvs.hidden = true; pedirCast(); }, drive || !castDisponible));
+  cont.append(opcionTv('Samsung con AirPlay', 'Requiere una TV compatible y un iPhone, iPad o Mac con Safari.', () => { tvs.hidden = true; pedirAir(); }, drive || !airOk));
+  cont.append(opcionTv('Smart View', 'En un celular Galaxy compatible, abre el panel rápido y elige Smart View. Duplica la pantalla.', () => {
+    H('tver').textContent = 'Desliza hacia abajo en tu Galaxy, pulsa Smart View y selecciona tu TV Samsung. Mantén el teléfono encendido.';
+  }));
+  cont.append(opcionTv('Volver', 'Ver todas las opciones de transmisión', abrirTv));
+}
 function abrirTv() {
   const cont = H('tvopts'); cont.innerHTML = ''; H('tvotras').hidden = true;
   const drive = !!driveId(tvUrl);
   const castDisponible = castOk || castNativo();
   H('tver').textContent = drive ? 'Este video está en Google Drive y no se puede transmitir. Usa un enlace directo (.mp4).' : '';
   cont.append(
+    opcionTv('Samsung TV', 'Opciones para televisores Samsung y celulares Galaxy', abrirSamsung),
     opcionTv('Google Cast / Chromecast', castDisponible ? 'Envía solo el video a un Chromecast o TV compatible. Controla desde aquí.' : 'Requiere Chrome compatible y un receptor Google Cast.', () => { tvs.hidden = true; pedirCast(); }, drive || !castDisponible),
     opcionTv('AirPlay', airOk ? 'Envía solo el video a una Samsung con AirPlay en la misma red.' : 'Abre la página en Safari en un dispositivo Apple compatible.', () => { tvs.hidden = true; pedirAir(); }, drive || !airOk));
   if (!drive && !castDisponible && castCarga === 'error') cont.append(opcionTv('Reintentar Google Cast', 'Volver a cargar el selector de dispositivos', () => { cargarCastWeb(); tvs.hidden = true; tvAviso('Cargando Google Cast. Abre el selector de nuevo en unos segundos.'); }));
   if (remOk && !castDisponible && !airOk) cont.append(opcionTv('Pantalla del navegador', 'Elige una TV o pantalla cercana', () => { tvs.hidden = true; pedirRem(); }, drive));
-  if (window.bbTv) cont.append(opcionTv('Samsung, LG, Sony y otras (DLNA)', 'Transmite sin duplicar la pantalla: la TV reproduce sola y puedes apagar el teléfono', buscarDlna, drive));
+  if (window.bbTv) cont.append(opcionTv('Otras TV por DLNA', 'Busca televisores compatibles en la misma red Wi-Fi.', buscarDlna, drive));
   cont.append(opcionTv('Otras TV (Samsung, LG…)', 'Enlace para apps DLNA o para abrir en la TV', () => { H('tvotras').hidden = !H('tvotras').hidden; }));
   armarOtras(drive);
   tvs.hidden = false;
