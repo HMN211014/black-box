@@ -288,6 +288,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
   </div>
   <nav class="nav" id="nav" aria-label="Secciones">
     <button type="button" data-g="cuentas">Cuentas y códigos</button>
+    <button type="button" data-g="altas">Crear usuarios</button>
     <button type="button" data-g="actividad">Usuarios activos</button>
     <button type="button" data-g="mensaje">Mensaje emergente</button>
     <button type="button" data-g="comentarios">Comentarios</button>
@@ -988,6 +989,19 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <label>Desenfoque del panel de acceso (px): <b id="ef-panel-v">28</b><small class="h">Cristal del formulario de inicio de sesión.</small><input id="ef-panel" data-ef="panel" type="range" min="0" max="40" step="1" value="28" style="height:auto;padding:0;margin-top:6px"></label>
     <div class="row" style="margin-top:16px"><button id="ef-go" type="button">Guardar</button><button class="g" id="ef-cargar" type="button">Cargar los actuales</button><button class="g" id="ef-reset" type="button">Valores de fábrica</button></div>
     <p class="m" id="ef-m" hidden></p>
+  </div>
+
+  <div class="c w" data-g="altas" id="al-card">
+    <h2>Crear usuarios desde una relación</h2>
+    <p class="s">Pega tu relación, <b>una persona por línea</b>: el <b>correo</b> y, si quieres, sus <b>películas</b> separadas por <b>;</b> (por ejemplo <i>ana@correo.com, Avatar; Titanic</i>). Elige si son <b>Básico</b> o <b>Plus</b> y los días: las cuentas se crean <b>ya activadas</b>, como si hubieran canjeado su código, y las películas quedan en su lista. La contraseña se genera sola (puedes cambiarla antes de crear). Al terminar copias los datos para enviarlos.</p>
+    <div class="f"><label>Plan<select id="al-plan"><option value="basico">Básico</option><option value="plus">Plus</option></select></label><label>Días de acceso<select id="al-dias"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="180">180 días</option><option value="365">365 días</option></select></label></div>
+    <label>Relación (correo, películas)<textarea id="al-txt" rows="6" spellcheck="false" placeholder="ana@correo.com, Avatar; Titanic&#10;luis@correo.com&#10;marta@correo.com, Intensamente 2"></textarea></label>
+    <div class="row" style="margin-top:10px"><button id="al-prep" type="button">Preparar cuentas</button><button class="g" id="al-limpiar" type="button">Limpiar</button></div>
+    <div id="al-tabla" style="margin-top:12px;overflow-x:auto" hidden></div>
+    <div class="row" id="al-acc" style="margin-top:12px" hidden><button id="al-crear" type="button">Crear cuentas</button></div>
+    <div id="al-res" style="margin-top:12px" hidden></div>
+    <div class="row" id="al-copiar" style="margin-top:10px" hidden><button class="g" id="al-copiar-b" type="button">Copiar datos para enviar</button><button class="g" id="al-csv" type="button">Descargar CSV</button></div>
+    <p class="m" id="al-m" hidden></p>
   </div>
 
   <div class="c w" data-g="tematicas" id="tm-card">
@@ -4448,6 +4462,72 @@ $('cg-download').onclick = () => con($('cg-download'), 'cg-m', async () => {
     if (!confirm('Se quitan tus cambios y vuelven las temáticas originales. ¿Continuar?')) return;
     try { await admin({ op: 'restablecer_tematicas' }); L = BASE.map(b => ({ ...b })); pintar(); msg('tm-m', 'Vuelven las temáticas originales.', true); }
     catch (e) { msg('tm-m', e.message || 'No se pudo restablecer.', false); }
+  };
+})();
+
+/* ---------- Crear usuarios desde una relación ---------- */
+(function () {
+  let filas = [];
+  const alfa = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const gen = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => alfa[x % alfa.length]).join('');
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function analizar() {
+    const vistos = new Set(); filas = [];
+    $('al-txt').value.split(/\r?\n/).forEach(l => {
+      l = l.trim(); if (!l) return;
+      const m = l.match(/[^\s,;|\t]+@[^\s,;|\t]+/); if (!m) { filas.push({ correo: l.slice(0, 60), clave: '', peliculas: [], plan: $('al-plan').value, dias: +$('al-dias').value, mal: 'No encontré un correo en esta línea' }); return; }
+      const correo = m[0].toLowerCase(), resto = l.replace(m[0], '').replace(/^[\s,;|\t]+/, '');
+      if (vistos.has(correo)) return; vistos.add(correo);
+      filas.push({ correo, clave: gen(), peliculas: resto.split(/[;|\t]/).map(x => x.trim()).filter(Boolean), plan: $('al-plan').value, dias: +$('al-dias').value });
+    });
+    pintar();
+  }
+  function pintar() {
+    const t = $('al-tabla'), ok = filas.some(f => !f.mal);
+    $('al-res').hidden = true; $('al-copiar').hidden = true;
+    t.hidden = !filas.length; $('al-acc').hidden = !ok; if (!filas.length) return;
+    t.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;color:#a1a1a6"><th>Correo</th><th>Contraseña</th><th>Plan</th><th>Días</th><th>Películas</th><th></th></tr></thead><tbody></tbody></table>';
+    const tb = t.querySelector('tbody');
+    filas.forEach((f, i) => {
+      const tr = document.createElement('tr'); tr.style.borderTop = '1px solid rgba(255,255,255,.1)';
+      if (f.mal) { tr.innerHTML = '<td colspan="5" style="color:#ff9f0a;padding:6px 4px">' + esc(f.correo) + ' — ' + esc(f.mal) + '</td><td><button class="g" type="button">Quitar</button></td>'; }
+      else {
+        tr.innerHTML = '<td style="padding:6px 4px">' + esc(f.correo) + '</td><td><input class="c" style="min-width:120px" value="' + esc(f.clave) + '"></td><td><select class="p"><option value="basico">Básico</option><option value="plus">Plus</option></select></td><td><input class="d" type="number" min="1" max="3650" style="width:70px" value="' + f.dias + '"></td><td><input class="v" style="min-width:160px" value="' + esc(f.peliculas.join('; ')) + '"></td><td><button class="g" type="button">Quitar</button></td>';
+        tr.querySelector('.p').value = f.plan;
+        tr.querySelector('.c').oninput = e => { f.clave = e.target.value; }; tr.querySelector('.p').onchange = e => { f.plan = e.target.value; };
+        tr.querySelector('.d').oninput = e => { f.dias = +e.target.value || 30; }; tr.querySelector('.v').oninput = e => { f.peliculas = e.target.value.split(';').map(x => x.trim()).filter(Boolean); };
+      }
+      tr.querySelector('button').onclick = () => { filas.splice(i, 1); pintar(); };
+      tb.appendChild(tr);
+    });
+  }
+  const texto = r => r.filter(x => x.estado === 'ok').map(x => 'Black BOX\nUsuario: ' + x.correo + '\nContraseña: ' + x.clave + '\nPlan: ' + (x.plan === 'plus' ? 'Plus' : 'Básico') + ' · ' + x.dias + ' días' + (x.peliculas.length ? '\nTus películas: ' + x.peliculas.join(', ') : '')).join('\n\n');
+  let ultimos = [];
+  $('al-prep').onclick = analizar;
+  $('al-limpiar').onclick = () => { $('al-txt').value = ''; filas = []; pintar(); $('al-m').hidden = true; };
+  $('al-crear').onclick = async () => {
+    const items = filas.filter(f => !f.mal); if (!items.length) return;
+    if (!confirm('Se crearán ' + items.length + ' cuenta(s) ya activadas. ¿Continuar?')) return;
+    $('al-crear').disabled = true;
+    try {
+      const r = await admin({ op: 'crear_usuarios', items: items.map(f => ({ correo: f.correo, clave: f.clave, plan: f.plan, dias: f.dias, peliculas: f.peliculas })) });
+      ultimos = r.resultados || [];
+      const res = $('al-res'); res.hidden = false;
+      res.innerHTML = '<b>' + r.creadas + ' de ' + ultimos.length + ' creada(s)</b><table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px"><tbody>' + ultimos.map(x => '<tr style="border-top:1px solid rgba(255,255,255,.1)"><td style="padding:5px 4px">' + esc(x.correo) + '</td><td>' + (x.estado === 'ok' ? esc(x.clave) : '') + '</td><td style="color:' + (x.estado === 'ok' ? '#30d158' : '#ff9f0a') + '">' + (x.estado === 'ok' ? 'Creada' : esc(x.detalle)) + (x.estado === 'ok' && x.detalle ? ' · ' + esc(x.detalle) : '') + '</td></tr>').join('') + '</tbody></table>';
+      $('al-copiar').hidden = !r.creadas; $('al-tabla').hidden = true; $('al-acc').hidden = true;
+      msg('al-m', r.creadas + ' cuenta(s) creada(s). Copia los datos ahora: la contraseña no se vuelve a mostrar.', true);
+    } catch (e) { msg('al-m', e.message || 'No se pudieron crear las cuentas.', false); }
+    finally { $('al-crear').disabled = false; }
+  };
+  $('al-copiar-b').onclick = async () => {
+    const t = texto(ultimos);
+    try { await navigator.clipboard.writeText(t); msg('al-m', 'Datos copiados.', true); }
+    catch (e) { const c = document.createElement('textarea'); c.value = t; document.body.appendChild(c); c.select(); document.execCommand('copy'); c.remove(); msg('al-m', 'Datos copiados.', true); }
+  };
+  $('al-csv').onclick = () => {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"', cab = 'correo,contrasena,plan,dias,peliculas,estado';
+    const csv = [cab, ...ultimos.map(x => [x.correo, x.estado === 'ok' ? x.clave : '', x.plan, x.dias, x.peliculas.join('; '), x.estado].map(q).join(','))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'usuarios-creados.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 })();
 </script>

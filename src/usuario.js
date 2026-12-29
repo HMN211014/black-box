@@ -1905,6 +1905,34 @@ async function manejar({ request, env, params, waitUntil }) {
       return json({ ok: true, correo, eliminado: true });
     }
 
+    /* Crear cuentas en bloque desde una relación (correo + películas): ya con plan y días, como si hubieran canjeado el código. */
+    if (cuerpo.op === 'crear_usuarios') {
+      const items = (Array.isArray(cuerpo.items) ? cuerpo.items : []).slice(0, 100);
+      if (!items.length) return json({ error: 'No hay cuentas por crear.' }, 400);
+      const alfabeto = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const generar = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), x => alfabeto[x % alfabeto.length]).join('');
+      const resultados = [];
+      for (const it of items) {
+        const correo = limpiarCorreo(it && it.correo);
+        const plan = it && ['basico', 'plus'].includes(it.plan) ? it.plan : 'basico';
+        const dias = Math.min(3650, Math.max(1, Math.floor(Number(it && it.dias)) || 30));
+        const clave = String((it && it.clave) || '').trim() || generar();
+        const pelis = (Array.isArray(it && it.peliculas) ? it.peliculas : []).map(t => String(t || '').trim().slice(0, 200)).filter(Boolean).slice(0, 50);
+        const fila = { correo, plan, dias, clave, peliculas: pelis };
+        if (correo.length > 254 || !/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(correo)) { resultados.push({ ...fila, estado: 'error', detalle: 'Correo no válido' }); continue; }
+        if (clave.length < 8 || clave.length > 200) { resultados.push({ ...fila, estado: 'error', detalle: 'La contraseña debe tener al menos 8 caracteres' }); continue; }
+        if (await db.prepare('SELECT 1 AS x FROM usuarios WHERE correo = ?1').bind(correo).first()) { resultados.push({ ...fila, estado: 'existe', detalle: 'Ya tenía cuenta (no se cambió nada)' }); continue; }
+        try {
+          const salt = crypto.getRandomValues(new Uint8Array(16)), hash = await hashClave(clave, salt);
+          await db.prepare('INSERT INTO usuarios (correo, salt, hash, creado) VALUES (?1, ?2, ?3, ?4)').bind(correo, b64(salt), b64(hash), Date.now()).run();
+          await sumarDias(db, correo, dias, plan);
+          let puestas = 0; for (const t of pelis) { const r = await asignarLista(db, correo, t, null, null); if (!r.error) puestas++; }
+          resultados.push({ ...fila, estado: 'ok', detalle: puestas ? puestas + ' película(s) en su lista' : '', agregadas: puestas });
+        } catch (e) { resultados.push({ ...fila, estado: 'error', detalle: 'No se pudo crear: ' + String(e && e.message || e).slice(0, 80) }); }
+      }
+      return json({ resultados, creadas: resultados.filter(x => x.estado === 'ok').length });
+    }
+
     if (cuerpo.op === 'cuenta') {
       const correo = limpiarCorreo(cuerpo.correo);
       if (!correo || !(await db.prepare('SELECT 1 AS x FROM usuarios WHERE correo = ?1').bind(correo).first())) return json({ error: 'Ese correo no tiene cuenta.' }, 404);
