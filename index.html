@@ -5612,14 +5612,16 @@ const uVigente = () => !!(U.acceso && U.acceso.vence > Date.now());
 const puedeDescargarPelicula = p => {
   if (limiteCorto) return false;
   if (!p || p.tipo === 'serie' || !p.link) return false;
-  const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
+  const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus', 'admin'].includes(U.acceso.plan));
   return plan;
 };
 const puedeDescargarEp = (p, link) => {              // capítulos de una serie: mismas reglas que las películas
   if (limiteCorto || !p || !link) return false;
-  const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus'].includes(U.acceso.plan));
+  const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus', 'admin'].includes(U.acceso.plan));
   return plan;
 };
+/* Cuenta de administrador: plan «admin» vigente. Solo para mostrar controles; el servidor valida cada acción con esCuentaAdmin. */
+const esAdminCuenta = () => !!(U.correo && uVigente() && U.acceso && U.acceso.plan === 'admin');
 const porVales = () => ACCESO_POR_CUENTA && U.servicio === true && !!U.acceso && U.acceso.canje === true && !uVigente();   // plan "Películas por pedido": cada código es un vale por una película
 const soloLista = () => ACCESO_POR_CUENTA && U.servicio === true && ((uVigente() && U.acceso.plan === 'pedidos') || porVales());   // plan "Películas por pedido": solo reproduce lo de su lista
 const enLista = p => (U.lista || []).some(x => (x.t && x.t === p.titulo) || (x.id && p.tmdb && Number(x.id) === Number(p.tmdb)));
@@ -6481,7 +6483,7 @@ document.addEventListener('bb-atras', e => { if (cfgEl) { e.preventDefault(); cf
 
 /* ---------- Pedidos: se busca por nombre en TMDB y se pide; el administrador lo cumple y se agrega a la lista de la cuenta ---------- */
 let pedBusq = 0, pedTimer = 0, pedAvisado = false;
-const pedPermitido = () => porVales() || (uVigente() && ['plus', 'pedidos', 'distribuidor'].includes(U.acceso.plan));
+const pedPermitido = () => porVales() || (uVigente() && ['plus', 'pedidos', 'distribuidor', 'admin'].includes(U.acceso.plan));
 function cerrarPedPlus() { H('pedplus').hidden = true; }
 function abrirPedPlus() {                 // ventana flotante al entrar a Pedidos con una cuenta sin Plus ni canje por película
   const tag = el('span', 'pl-tag', 'Incluye pedidos');
@@ -6515,7 +6517,7 @@ async function pintarPedidos() {
   else if (!pedAvisado && !vistas.ped.hidden && !guardadas.length) { pedAvisado = true; abrirPedPlus(); }
   if (!porVales()) {
     if (!uVigente()) return bloque(U.acceso && U.acceso.vence ? 'Tu acceso terminó' : 'Tu cuenta aún no tiene acceso', 'Canjea un código para poder hacer pedidos. Con el plan Películas por pedido, cada código vale por una película.', 'Canjear un código', abrirAjustes);
-    if (!['plus', 'pedidos', 'distribuidor'].includes(U.acceso.plan)) return bloque('Tu plan no incluye pedidos', 'Los pedidos están en los planes Plus, Distribuidores y Películas por pedido.', 'Ver cómo actualizar', abrirPedPlus);
+    if (!['plus', 'pedidos', 'distribuidor', 'admin'].includes(U.acceso.plan)) return bloque('Tu plan no incluye pedidos', 'Los pedidos están en los planes Plus, Distribuidores y Películas por pedido.', 'Ver cómo actualizar', abrirPedPlus);
   }
 
   const cab = el('h2', '', 'Pedidos');

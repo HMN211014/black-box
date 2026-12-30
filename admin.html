@@ -315,7 +315,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
   <div class="c" data-g="cuentas">
     <h2>Generar códigos</h2>
     <div class="f">
-      <label>Plan<select id="g-plan"><option value="gratis">Gratis (con anuncios)</option><option value="basico">Básico</option><option value="plus">Plus</option><option value="pedidos">Películas por pedido</option><option value="distribuidor">Distribuidores (sin vencimiento)</option></select></label>
+      <label>Plan<select id="g-plan"><option value="gratis">Gratis (con anuncios)</option><option value="basico">Básico</option><option value="plus">Plus</option><option value="pedidos">Películas por pedido</option><option value="distribuidor">Distribuidores (sin vencimiento)</option><option value="admin">Administrador (sin vencimiento)</option></select></label>
       <label id="g-dias-l">Días de acceso<input id="g-dias" type="number" min="1" max="3650" value="30" inputmode="numeric"></label>
       <label id="g-pel-l" hidden>Películas por código<input id="g-pel" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
       <label>Cantidad<input id="g-cant" type="number" min="1" max="50" value="5" inputmode="numeric"></label>
@@ -378,7 +378,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <h2>Dar días a una cuenta</h2>
     <div class="f">
       <label>Correo<input id="c-correo" type="email" autocapitalize="off" placeholder="cliente@correo.com"></label>
-      <label>Plan<select id="c-plan"><option value="gratis">Gratis (con anuncios)</option><option value="basico">Básico</option><option value="plus">Plus</option><option value="pedidos">Películas por pedido</option><option value="distribuidor">Distribuidores (sin vencimiento)</option></select></label>
+      <label>Plan<select id="c-plan"><option value="gratis">Gratis (con anuncios)</option><option value="basico">Básico</option><option value="plus">Plus</option><option value="pedidos">Películas por pedido</option><option value="distribuidor">Distribuidores (sin vencimiento)</option><option value="admin">Administrador (sin vencimiento)</option></select></label>
       <label id="c-dias-l">Días<input id="c-dias" type="number" min="1" max="3650" value="30" inputmode="numeric"></label>
       <label id="c-pel-l" hidden>Películas<input id="c-pel" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
     </div>
@@ -1282,8 +1282,8 @@ $('clave').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); comprobarClave(); }
 });
 $('clave').addEventListener('input', () => msg('clave-m', '', true));
-const nombrePlan = p => ({ gratis: 'Gratis', plus: 'Plus', pedidos: 'Películas por pedido', distribuidor: 'Distribuidores' })[p] || 'Básico';
-const PLANES_SIN_VENCE = ['gratis', 'distribuidor'];
+const nombrePlan = p => ({ gratis: 'Gratis', plus: 'Plus', pedidos: 'Películas por pedido', distribuidor: 'Distribuidores', admin: 'Administrador' })[p] || 'Básico';
+const PLANES_SIN_VENCE = ['gratis', 'distribuidor', 'admin'];
 const fecha = t => new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
 /* ---- Efectos: deslizadores + vista previa ---- */
 const EF_FAB = { rebote: 30, velocidad: 60, intensidad: 60, brilloFondo: 58, desenfoque: 3, agrandar: 12, estirar: 50, panel: 28 };

@@ -9,8 +9,8 @@ const enc = new TextEncoder();
 const SESION_DIAS = 180;
 const PRUEBA_DIAS = 0;
 const DIA = 86400000;
-const PLANES_OK = ['gratis', 'basico', 'plus', 'pedidos', 'distribuidor'];
-const PLANES_CON_PEDIDOS = ['plus', 'pedidos', 'distribuidor'];
+const PLANES_OK = ['gratis', 'basico', 'plus', 'pedidos', 'distribuidor', 'admin'];
+const PLANES_CON_PEDIDOS = ['plus', 'pedidos', 'distribuidor', 'admin'];
 /* Plan Plus: solicitudes por mes (se reinician el día 1, hora de Ciudad de México = UTC-6). Distribuidores y «por pedido» no usan este cupo. */
 const CUPO_PLUS = { movie: 5, tv: 2 };
 function cupoPlus(acc, mios) {
@@ -19,7 +19,7 @@ function cupoPlus(acc, mios) {
   const usados = t => mios.filter(x => x.tipo === t && x.estado !== 'rechazado' && Number(x.creado) >= inicio).length;
   return { peliculas: { usados: Math.min(usados('movie'), CUPO_PLUS.movie), max: CUPO_PLUS.movie }, series: { usados: Math.min(usados('tv'), CUPO_PLUS.tv), max: CUPO_PLUS.tv }, renueva: sig };
 }
-const PLANES_SIN_VENCE = ['gratis', 'distribuidor'];          // planes cuyo tiempo nunca se acaba (no usan días)
+const PLANES_SIN_VENCE = ['gratis', 'distribuidor', 'admin'];          // planes cuyo tiempo nunca se acaba (no usan días)
 const SIN_FIN = 4102444800000;                                // 1 de enero de 2100: fecha "infinita" que se guarda en vence
 const ANUNCIOS_MAX = 10;
 function telegramValido(valor) {
@@ -396,9 +396,11 @@ async function accesoDe(db, correo) {
   // vales = películas por canjear (plan "Películas por pedido"); canje = la cuenta usa vales en vez de días
   return { vence, plan, activo: sinVence || vence > Date.now(), sinVence, vales: a ? a.vales | 0 : 0, canje: !!(a && a.canje) };
 }
+/* Cuenta de administrador (plan «admin», se obtiene canjeando un código especial). Toda acción reservada a administradores debe comprobarse en el servidor con esto, nunca solo en la página. */
+async function esCuentaAdmin(db, correo) { if (!correo) return false; const a = await accesoDe(db, correo); return a.plan === 'admin' && a.activo; }
 async function sumarDias(db, correo, dias, plan) {
   const antes = await accesoDe(db, correo);
-  const rango = { pedidos: 0, gratis: 1, basico: 2, plus: 3, distribuidor: 4 };
+  const rango = { pedidos: 0, gratis: 1, basico: 2, plus: 3, distribuidor: 4, admin: 5 };
   const nuevo = PLANES_OK.includes(plan) ? plan : 'basico';
   const nuevoPlan = antes.activo && (rango[antes.plan] ?? 0) > rango[nuevo] ? antes.plan : nuevo;
   if (PLANES_SIN_VENCE.includes(nuevoPlan)) {                     // plan sin vencimiento: no se suman días, el tiempo nunca se acaba
@@ -437,7 +439,7 @@ function asegurarPantallas(db) {
   if (!pantallasListo) pantallasListo = db.prepare('CREATE TABLE IF NOT EXISTS pantallas_activas (correo TEXT NOT NULL, id TEXT NOT NULL, latido INTEGER NOT NULL, PRIMARY KEY (correo, id)) WITHOUT ROWID').run().catch(e => { pantallasListo = null; throw e; });
   return pantallasListo;
 }
-const limitePantallas = acceso => ['plus', 'distribuidor'].includes(acceso.plan) ? 3 : 1;
+const limitePantallas = acceso => ['plus', 'distribuidor', 'admin'].includes(acceso.plan) ? 3 : 1;
 async function pantallaPermitida(db, correo, id, acceso) {
   await asegurarPantallas(db);
   const ahora = Date.now(), vivas = ahora - PANTALLA_VIVA;
