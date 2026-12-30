@@ -3729,7 +3729,7 @@ async function shareAccesosCargar() {
     const tipos = { catalogo: 'Catálogo vertical', coleccion: 'Colección', pelicula: 'Película', serie: 'Serie' };
     j.items.forEach(x => {
       const d = dEl('div', 'it v share-access-entry'), head = dEl('div', 'row'), tx = dEl('div', 'tx');
-      tx.append(dEl('b', '', x.nombre || x.titulo), dEl('small', '', (x.nombre && x.nombre !== x.titulo ? x.titulo + ' · ' : '') + tipos[x.tipo] + ' · Creado ' + shareFecha(x.creado) + ' · ' + (x.revocado ? 'Acceso eliminado' : 'Activo')));
+      tx.append(dEl('b', '', x.nombre || x.titulo), dEl('small', '', (x.nombre && x.nombre !== x.titulo ? x.titulo + ' · ' : '') + tipos[x.tipo] + (x.limite > 0 ? ' · Prueba de ' + Math.round(x.limite / 60) + ' min' : '') + ' · Creado ' + shareFecha(x.creado) + (x.creador ? ' por la cuenta ' + x.creador : '') + ' · ' + (x.revocado ? 'Acceso eliminado' : 'Activo')));
       head.appendChild(tx); d.appendChild(head);
       const editarNombre = dEl('div', 'row'); editarNombre.style.marginTop = '8px';
       const campoNombre = document.createElement('input'); campoNombre.maxLength = 100; campoNombre.value = x.nombre || ''; campoNombre.placeholder = 'Nombre o referencia (vacío = título)'; campoNombre.setAttribute('aria-label', 'Nombre del enlace compartido');

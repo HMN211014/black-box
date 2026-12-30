@@ -726,8 +726,8 @@ body.con-q #top .cred{display:none}
 .dact .btn{width:auto;min-height:0;justify-content:center}
 .dact .btn{display:inline-flex;align-items:center;gap:10px;height:54px;padding:0 32px 0 26px;font-size:18px}
 .dact .btn svg{width:22px;height:22px}
-.dact #ddownload{flex:none;width:54px;padding:0;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14)}
-#ddownload[hidden]{display:none!important}
+.dact #ddownload,.dact #dshare{flex:none;width:54px;padding:0;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14)}
+#ddownload[hidden],#dshare[hidden]{display:none!important}
 .dchips{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:17px;font-weight:600;color:#fff;margin-bottom:10px}
 .dchips .cert{border:1.5px solid rgba(255,255,255,.7);border-radius:6px;padding:1px 8px;font-size:14px;line-height:1.5}
 .dchips .audio-tag{border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.11);font-size:13px;font-weight:700;line-height:1.25}
@@ -783,7 +783,7 @@ body.detmode #top::before{display:none}
   .dlogo{margin:0 auto 14px;object-position:center bottom;max-width:86%;max-height:120px}
   .dact{justify-content:center}
   .dact .btn{width:min(100%,320px)}
-  .dact #ddownload{width:54px;min-width:54px}
+  .dact #ddownload,.dact #dshare{width:54px;min-width:54px}
   .dchips{justify-content:center;font-size:16px}
   .dsin{margin:0 auto;font-size:17px}
   .dinfo{width:100%;margin-top:18px;text-align:left}
@@ -805,7 +805,7 @@ body.detmode #top::before{display:none}
   html:not(.android-tv) .dact{gap:12px;margin-bottom:20px}
   html:not(.android-tv) .dact .btn{height:54px;border-radius:999px;-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 12px 32px rgba(0,0,0,.38)}
   html:not(.android-tv) .dact .btn.primary{width:auto;min-width:min(64%,240px);padding:0 34px 0 28px;background:rgba(240,240,245,.74);color:#101014;border:1px solid rgba(255,255,255,.6)}
-  html:not(.android-tv) .dact #ddownload{width:54px;min-width:54px;height:54px;padding:0;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 32px rgba(0,0,0,.32)}
+  html:not(.android-tv) .dact #ddownload,html:not(.android-tv) .dact #dshare{width:54px;min-width:54px;height:54px;padding:0;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 32px rgba(0,0,0,.32)}
   html:not(.android-tv) .dact .btn:active{transform:scale(.97)}
   html:not(.android-tv) .dchips{text-shadow:0 2px 12px rgba(0,0,0,.45)}
   html:not(.android-tv) .dsin{color:rgba(255,255,255,.86);text-shadow:0 1px 12px rgba(0,0,0,.5)}
@@ -1060,6 +1060,20 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 @media(prefers-reduced-motion:reduce){:is(#aviso-rec,#aviso-pa,#aviso-comp,#aviso-lista){transition:opacity .2s;transform:none}}
 /* Película de un enlace compartido añadida a Pedidos: póster que se desliza hacia el botón y pulso en él */
 
+
+/* Hoja de enlaces compartidos (cuenta de administrador) */
+#sh-fondo{position:fixed;inset:0;z-index:2400;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media(min-width:700px){#sh-fondo{align-items:center}}
+.sh-hoja{width:min(520px,100%);max-height:80vh;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:rgba(28,28,32,.92);color:#fff;border:1px solid rgba(255,255,255,.16);box-shadow:0 -10px 50px rgba(0,0,0,.6)}
+@media(min-width:700px){.sh-hoja{border-radius:24px}}
+.sh-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sh-cab b{font-size:18px}
+.sh-x{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;cursor:pointer}
+.sh-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.sh-tx{min-width:0}.sh-tx b{display:block;font-size:16px}.sh-tx small{display:block;margin-top:3px;color:#a1a1a6;font-size:13px;line-height:1.35}
+.sh-copiar{flex:none;height:42px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.sh-copiar.ok{background:rgba(48,209,88,.3);border-color:rgba(48,209,88,.6)}
+.sh-msg{margin:6px 0 12px;color:#c7c7cc;font-size:15px}
+.sh-nuevo{width:100%}
 /* Botón Guardar (enlace de película compartida), debajo de Ver y Descargar */
 .dsave{display:flex;justify-content:center;margin:-8px 0 22px}
 .dact:has(+ .dsave:not(:has(#dsave[hidden]))){margin-bottom:12px}
@@ -2055,7 +2069,7 @@ html.android-tv #tv-search-popular-track::-webkit-scrollbar{display:none}
       <img class="dlogo" id="dlogo" alt="" hidden>
       <h1 class="dtit" id="dtit"></h1>
       <p class="dgen" id="dgen"></p>
-      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button></div><div class="dsave"><button class="btn ghost" id="dsave" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1z"/></svg><span id="dsavet">Guardar en Pedidos</span></button></div>
+      <div class="dact"><button class="btn primary" id="dplay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span id="dplayt">Ver ahora</span></button><button class="btn ghost" id="ddownload" type="button" aria-label="Descargar película" title="Descargar película" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg></button><button class="btn ghost" id="dshare" type="button" aria-label="Compartir enlace" title="Compartir enlace" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg></button></div><div class="dsave"><button class="btn ghost" id="dsave" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4.5L5 20V5a1 1 0 0 1 1-1z"/></svg><span id="dsavet">Guardar en Pedidos</span></button></div>
       <div class="dchips" id="dchips"></div>
       <p class="ddir" id="ddir"></p>
       <p class="dsin" id="dsin"></p><button class="dmas" id="dmas" type="button" hidden>Leer más</button>
@@ -5380,6 +5394,7 @@ async function descargarPelicula(p, boton, ep) {            // ep = {link, titul
   boton.disabled = false;
 }
 function pintarDetalle(p) {
+  window.__fichaP = p;
   const serie = p.tipo === 'serie';
   H('dbgwrap').style.setProperty('--g', grad(p.titulo));
   ponerFondoFicha(p);
@@ -5388,6 +5403,7 @@ function pintarDetalle(p) {
   H('dplayt').textContent = etiquetaPlay(p);
   H('dplay').disabled = !p.link; H('dplay').onclick = () => reproducir(p);
   if (window.bbEstadoGuardar) window.bbEstadoGuardar(); const descarga = H('ddownload'), permitido = puedeDescargarPelicula(p);
+  { const sh = H('dshare'); sh.hidden = !(esAdminCuenta() && !serie && !!p.link); }
   descarga.hidden = serie || !p.link; descarga.disabled = false; descarga.classList.toggle('bloqueado', !permitido);
   descarga.title = permitido ? 'Descargar película' : 'Descarga disponible en Básico'; descarga.setAttribute('aria-label', descarga.title);
   descarga.onclick = () => permitido ? descargarPelicula(p, descarga) : mostrarDescargaBasica();
@@ -6736,6 +6752,50 @@ function avisarOtroDispositivo() {
   }
   const esperar = () => { if (!sesionRetomada && ++intentos < 12) return setTimeout(esperar, 1000); intentos = 0; setTimeout(mostrar, 2500); };
   esperar();
+})();
+/* ---------- Compartir enlace (solo cuentas de administrador) ----------
+   Junto a Ver y Descargar de cada película: desglosa los enlaces que ya se generaron para ella y solo deja copiarlos.
+   Si todavía no hay ninguno, ofrece crearlo (queda registrado en Administración con la cuenta que lo creó). */
+(function () {
+  let hoja = null, actual = null;
+  const copiar = async txt => { try { await navigator.clipboard.writeText(txt); } catch (e) { const c = document.createElement('textarea'); c.value = txt; c.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(c); c.select(); document.execCommand('copy'); c.remove(); } };
+  const enlaceDe = (t, p) => location.origin + '/?bb-share=' + t + '#/p/' + encodeURIComponent(slugDe(p));
+  const mensaje = (p, url) => 'Te comparto la película «' + p.titulo + '» de Black BOX. ¡Te invito a verla!\n' + url;
+  const fecha = ms => new Date(Number(ms)).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+  function cerrar() { if (hoja) { hoja.remove(); hoja = null; document.removeEventListener('keydown', tecla); } }
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  function fila(p, x) {
+    const r = document.createElement('div'); r.className = 'sh-fila';
+    const tx = document.createElement('div'); tx.className = 'sh-tx';
+    const b = document.createElement('b'); b.textContent = (x.limite > 0 ? 'Prueba de ' + Math.round(x.limite / 60) + ' min' : 'Enlace completo');
+    const s = document.createElement('small'); s.textContent = 'Creado ' + fecha(x.creado) + ' · ' + (x.dispositivos ? x.dispositivos + (x.dispositivos === 1 ? ' dispositivo lo abrió' : ' dispositivos lo abrieron') : 'sin aperturas todavía') + (x.nombre && x.nombre !== p.titulo ? ' · ' + x.nombre : '');
+    tx.append(b, s);
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'sh-copiar'; c.textContent = 'Copiar enlace';
+    c.onclick = async () => { await copiar(mensaje(p, enlaceDe(x.token, p))); c.textContent = 'Copiado ✓'; c.classList.add('ok'); setTimeout(() => { c.textContent = 'Copiar enlace'; c.classList.remove('ok'); }, 1800); try { HAPT.tocar('marcado'); } catch (e) {} };
+    r.append(tx, c); return r;
+  }
+  async function abrir(p) {
+    cerrar(); actual = p;
+    hoja = document.createElement('div'); hoja.id = 'sh-fondo';
+    hoja.innerHTML = '<div class="sh-hoja" role="dialog" aria-modal="true" aria-label="Enlaces para compartir"><div class="sh-cab"><b></b><button type="button" class="sh-x" aria-label="Cerrar">✕</button></div><div class="sh-lista"><p class="sh-msg">Cargando enlaces…</p></div></div>';
+    hoja.querySelector('.sh-cab b').textContent = 'Compartir «' + p.titulo + '»';
+    hoja.addEventListener('click', e => { if (e.target === hoja || e.target.closest('.sh-x')) cerrar(); });
+    document.body.appendChild(hoja); document.addEventListener('keydown', tecla);
+    const lista = hoja.querySelector('.sh-lista');
+    const pintar = items => {
+      lista.replaceChildren();
+      if (!items.length) {
+        const m = document.createElement('p'); m.className = 'sh-msg'; m.textContent = 'Esta película todavía no tiene enlaces generados.'; lista.appendChild(m);
+        const n = document.createElement('button'); n.type = 'button'; n.className = 'sh-copiar sh-nuevo'; n.textContent = 'Crear enlace y copiar';
+        n.onclick = async () => { n.disabled = true; try { const j = await api('usuario/enlaces_admin', { op: 'crear', destino: slugDe(p), titulo: p.titulo }); await copiar(mensaje(p, enlaceDe(j.item.token, p))); pintar([j.item]); const ok = document.createElement('p'); ok.className = 'sh-msg'; ok.textContent = 'Enlace creado y copiado ✓'; lista.prepend(ok); } catch (e) { n.disabled = false; n.textContent = (e && e.message) || 'No se pudo crear. Reintenta'; } };
+        lista.appendChild(n); return;
+      }
+      items.forEach(x => lista.appendChild(fila(p, x)));
+    };
+    try { const j = await api('usuario/enlaces_admin', { op: 'listar', destino: slugDe(p) }); if (hoja) pintar(j.items || []); }
+    catch (e) { lista.replaceChildren(); const m = document.createElement('p'); m.className = 'sh-msg'; m.textContent = (e && e.message) || 'No se pudieron cargar los enlaces.'; lista.appendChild(m); }
+  }
+  H('dshare').addEventListener('click', () => { const p = window.__fichaP; if (p && esAdminCuenta()) abrir(p); });
 })();
 /* ---------- Enlace de una película individual: botón «Guardar» (debajo de Ver y Descargar) ----------
    Con cuenta abierta se añade a Pedidos (la lista de la cuenta; funciona sin suscripción), un globo lo avisa y el póster se desliza hasta Pedidos.

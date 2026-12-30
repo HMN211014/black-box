@@ -929,7 +929,7 @@ async function prepararEnlacesCompartidos(db) {
   }
   try { await db.prepare('ALTER TABLE aperturas_compartidas ADD COLUMN descargas INTEGER NOT NULL DEFAULT 0').run(); }
   catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
-  for (const [tabla, col] of [['enlaces_compartidos', 'limite INTEGER NOT NULL DEFAULT 0'], ['aperturas_compartidas', 'prueba_inicio INTEGER NOT NULL DEFAULT 0']]) {   // enlaces de prueba corta (segundos)
+  for (const [tabla, col] of [['enlaces_compartidos', 'limite INTEGER NOT NULL DEFAULT 0'], ['aperturas_compartidas', 'prueba_inicio INTEGER NOT NULL DEFAULT 0'], ['enlaces_compartidos', "creador TEXT NOT NULL DEFAULT ''"]]) {   // enlaces de prueba corta (segundos)
     try { await db.prepare(`ALTER TABLE ${tabla} ADD COLUMN ${col}`).run(); }
     catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   }
@@ -1373,6 +1373,25 @@ async function manejar({ request, env, params, waitUntil }) {
   }
 
   /* ---- Canjear un código ---- */
+  /* Enlaces compartidos desde la página principal: solo cuentas de administrador. «listar» desglosa los enlaces ya generados de una película;
+     «crear» genera uno nuevo (queda registrado en Administración con el correo de quien lo creó). */
+  if (accion === 'enlaces_admin' && esPost) {
+    const correo = await correoDeSesion(request, db);
+    if (!correo || !(await esCuentaAdmin(db, correo))) return json({ error: 'Solo las cuentas de administrador pueden compartir enlaces.' }, 403);
+    await prepararEnlacesCompartidos(db);
+    const destino = String(cuerpo.destino || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,119}$/.test(destino)) return json({ error: 'La película no es válida.' }, 400);
+    if (cuerpo.op === 'crear') {
+      const titulo = String(cuerpo.titulo || '').trim().slice(0, 160); if (!titulo) return json({ error: 'Falta el título.' }, 400);
+      const token = b64url(crypto.getRandomValues(new Uint8Array(24))), creado = Date.now();
+      await db.prepare('INSERT INTO enlaces_compartidos (token, tipo, destino, titulo, creado, revocado, nombre, limite, creador) VALUES (?1, \'pelicula\', ?2, ?3, ?4, 0, ?3, 0, ?5)').bind(token, destino, titulo, creado, correo).run();
+      return json({ ok: true, item: { token, nombre: titulo, creado, limite: 0, creador: correo, dispositivos: 0 } });
+    }
+    const r = await db.prepare(`SELECT e.token, e.nombre, e.creado, e.limite, e.creador, COUNT(a.dispositivo) AS dispositivos FROM enlaces_compartidos e
+      LEFT JOIN aperturas_compartidas a ON a.token = e.token WHERE e.tipo = 'pelicula' AND e.destino = ?1 AND e.revocado = 0 GROUP BY e.token ORDER BY e.creado DESC LIMIT 100`).bind(destino).all();
+    return json({ items: r.results.map(x => ({ token: x.token, nombre: x.nombre, creado: x.creado, limite: x.limite | 0, creador: x.creador || '', dispositivos: x.dispositivos | 0 })) });
+  }
+
   if (accion === 'canjear' && esPost) {
     const correo = await correoDeSesion(request, db);
     if (!correo) return json({ error: 'Inicia sesión para canjear un código.' }, 401);
@@ -1684,7 +1703,7 @@ async function manejar({ request, env, params, waitUntil }) {
     }
     if (cuerpo.op === 'enlaces_compartidos') {
       await prepararEnlacesCompartidos(db);
-      const r = await db.prepare(`SELECT e.token, e.tipo, e.destino, e.titulo, e.nombre, e.creado, e.revocado, e.limite,
+      const r = await db.prepare(`SELECT e.token, e.tipo, e.destino, e.titulo, e.nombre, e.creado, e.revocado, e.limite, e.creador,
         COUNT(a.dispositivo) AS dispositivos FROM enlaces_compartidos e
         LEFT JOIN aperturas_compartidas a ON a.token = e.token
         GROUP BY e.token ORDER BY e.creado DESC LIMIT 500`).all();
