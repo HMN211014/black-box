@@ -1077,7 +1077,12 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 .sh-info{width:42px;height:42px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4)}.sh-info svg{width:22px;height:22px}.sh-info.on{background:rgba(10,132,255,.45);border-color:rgba(10,132,255,.8)}
 .sh-ok{background:rgba(48,209,88,.3);border-color:rgba(48,209,88,.6)}
 .sh-inp{min-width:0;flex:1;height:34px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px}
-.sh-det{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);font-size:14px;color:#c7c7cc}.sh-det p{margin:0}.sh-dt{font-weight:700;color:#fff;margin-bottom:6px!important}
+.sh-globo{position:fixed;z-index:2500;box-sizing:border-box;padding:12px 14px;border-radius:18px;background:rgba(14,14,18,.97);color:#c7c7cc;font-size:14px;border:1px solid rgba(255,255,255,.2);box-shadow:0 18px 50px rgba(0,0,0,.7);opacity:0;transform:translateY(6px) scale(.97);transition:opacity .18s,transform .18s;}
+.sh-globo.on{opacity:1;transform:none}
+.sh-globo::after{content:"";position:absolute;left:var(--fx,50%);bottom:-7px;width:14px;height:14px;margin-left:-7px;background:rgba(14,14,18,.97);border-right:1px solid rgba(255,255,255,.2);border-bottom:1px solid rgba(255,255,255,.2);transform:rotate(45deg)}
+.sh-globo.abajo::after{bottom:auto;top:-7px;transform:rotate(225deg)}
+.sh-devs{max-height:min(44vh,300px);overflow:auto;-webkit-overflow-scrolling:touch}
+.sh-dt{margin:0 0 6px;font-weight:700;color:#fff}.sh-globo .sh-dt:last-child{margin:0}
 .sh-dev{padding:7px 0;border-top:1px solid rgba(255,255,255,.08)}.sh-dev b{display:block;color:#fff;font-size:14px}.sh-dev small{display:block;margin-top:2px;color:#a1a1a6;font-size:12.5px;line-height:1.35}
 .sh-tx{min-width:0}.sh-tx b{display:block;font-size:16px}.sh-tx small{display:block;margin-top:3px;color:#a1a1a6;font-size:13px;line-height:1.35}
 .sh-copiar{flex:none;height:42px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -6804,25 +6809,45 @@ function avisarOtroDispositivo() {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'sh-copiar'; c.textContent = 'Copiar enlace';
     c.onclick = async () => { await copiar(mensaje(p, enlaceDe(x.token, p))); c.textContent = 'Copiado ✓'; c.classList.add('ok'); setTimeout(() => { c.textContent = 'Copiar enlace'; c.classList.remove('ok'); }, 1800); try { HAPT.tocar('marcado'); } catch (e) {} };
     acc.append(inf, c); f.append(tx, acc);
-    const det = document.createElement('div'); det.className = 'sh-det'; det.hidden = true;
-    let cargado = false;
-    inf.onclick = async () => {
-      det.hidden = !det.hidden; inf.classList.toggle('on', !det.hidden);
-      if (det.hidden || cargado) return;
-      det.textContent = 'Cargando…';
-      try {
-        const j = await api('usuario/enlaces_admin', { op: 'dispositivos', token: x.token }); cargado = true; det.replaceChildren();
-        if (!j.dispositivos.length) { const m = document.createElement('p'); m.textContent = 'Nadie ha abierto este enlace todavía.'; det.appendChild(m); return; }
-        const t = document.createElement('p'); t.className = 'sh-dt'; t.textContent = j.dispositivos.length + (j.dispositivos.length === 1 ? ' dispositivo' : ' dispositivos'); det.appendChild(t);
-        j.dispositivos.forEach(d => {
-          const ub = [d.ciudad, d.region, d.pais].filter(Boolean).join(', ') || 'Ubicación no disponible', e = document.createElement('div'); e.className = 'sh-dev';
-          const a = document.createElement('b'); a.textContent = [d.plataforma, d.navegador].filter(Boolean).join(' · ') + ' · equipo ' + d.id_dispositivo;
-          const z = document.createElement('small'); z.textContent = ub + ' · ' + d.aperturas + (d.aperturas === 1 ? ' apertura' : ' aperturas') + ' · última ' + cuando(d.ultima) + (d.prueba_inicio ? ' · inició la reproducción ' + cuando(d.prueba_inicio) : '') + (Number(d.descargas) ? ' · ' + d.descargas + ' descarga(s)' : '');
-          e.append(a, z); det.appendChild(e);
-        });
-      } catch (e) { det.textContent = (e && e.message) || 'No se pudieron cargar los dispositivos.'; }
+    let cache = null, globo = null;
+    const cerrarGlobo = () => { if (globo) { const g = globo; globo = null; g.classList.remove('on'); setTimeout(() => g.remove(), 180); inf.classList.remove('on'); document.removeEventListener('pointerdown', fuera, true); window.removeEventListener('resize', cerrarGlobo); } };
+    const fuera = e => { if (globo && !globo.contains(e.target) && !inf.contains(e.target)) cerrarGlobo(); };
+    const colocarGlobo = () => {                              // flota sobre el botón (o debajo si arriba no cabe) con su flechita
+      if (!globo) return; const a = inf.getBoundingClientRect(), W = document.documentElement.clientWidth, H_ = innerHeight;
+      const w = Math.min(340, W - 24); globo.style.width = w + 'px';
+      const alto = globo.offsetHeight, arriba = a.top - alto - 14 >= 12;
+      const x = Math.min(Math.max(12, a.left + a.width / 2 - w / 2), W - w - 12);
+      globo.style.left = x + 'px'; globo.style.top = (arriba ? a.top - alto - 12 : Math.min(a.bottom + 12, H_ - alto - 12)) + 'px';
+      globo.classList.toggle('abajo', !arriba); globo.style.setProperty('--fx', Math.max(18, Math.min(w - 18, a.left + a.width / 2 - x)) + 'px');
     };
-    r.append(f, det); return r;
+    const contenido = () => {
+      globo.replaceChildren();
+      if (!cache) { globo.textContent = 'Cargando…'; return; }
+      if (cache.error) { globo.textContent = cache.error; return; }
+      const t = document.createElement('p'); t.className = 'sh-dt';
+      if (!cache.length) { t.textContent = 'Nadie ha abierto este enlace todavía.'; globo.appendChild(t); return; }
+      t.textContent = cache.length + (cache.length === 1 ? ' dispositivo' : ' dispositivos'); globo.appendChild(t);
+      const lista = document.createElement('div'); lista.className = 'sh-devs'; globo.appendChild(lista);
+      cache.forEach(d => {
+        const ub = [d.ciudad, d.region, d.pais].filter(Boolean).join(', ') || 'Ubicación no disponible', e = document.createElement('div'); e.className = 'sh-dev';
+        const a = document.createElement('b'); a.textContent = [d.plataforma, d.navegador].filter(Boolean).join(' · ') + ' · equipo ' + d.id_dispositivo;
+        const z = document.createElement('small'); z.textContent = ub + ' · ' + d.aperturas + (d.aperturas === 1 ? ' apertura' : ' aperturas') + ' · última ' + cuando(d.ultima) + (d.prueba_inicio ? ' · inició la reproducción ' + cuando(d.prueba_inicio) : '') + (Number(d.descargas) ? ' · ' + d.descargas + ' descarga(s)' : '');
+        e.append(a, z); lista.appendChild(e);
+      });
+    };
+    inf.onclick = async () => {
+      if (globo) { cerrarGlobo(); return; }
+      document.querySelectorAll('.sh-globo').forEach(g => g.remove());
+      globo = document.createElement('div'); globo.className = 'sh-globo'; globo.setAttribute('role', 'dialog'); globo.setAttribute('aria-label', 'Dispositivos de este enlace');
+      hoja.appendChild(globo); inf.classList.add('on'); contenido(); colocarGlobo();
+      requestAnimationFrame(() => { if (globo) globo.classList.add('on'); });
+      document.addEventListener('pointerdown', fuera, true); window.addEventListener('resize', cerrarGlobo);
+      if (!cache) {
+        try { cache = (await api('usuario/enlaces_admin', { op: 'dispositivos', token: x.token })).dispositivos; } catch (e) { cache = { length: 1, error: (e && e.message) || 'No se pudieron cargar los dispositivos.' }; cache.error = cache.error; }
+        if (globo) { contenido(); colocarGlobo(); }
+      }
+    };
+    r.append(f); return r;
   }
   async function abrir(p) {
     cerrar(); actual = p;
