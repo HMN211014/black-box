@@ -1379,6 +1379,19 @@ async function manejar({ request, env, params, waitUntil }) {
     const correo = await correoDeSesion(request, db);
     if (!correo || !(await esCuentaAdmin(db, correo))) return json({ error: 'Solo las cuentas de administrador pueden compartir enlaces.' }, 403);
     await prepararEnlacesCompartidos(db);
+    if (cuerpo.op === 'nombre' || cuerpo.op === 'dispositivos') {
+      const token = String(cuerpo.token || '').trim();
+      if (!/^[A-Za-z0-9_-]{32,80}$/.test(token)) return json({ error: 'El enlace no es válido.' }, 400);
+      const e = await db.prepare("SELECT token, limite FROM enlaces_compartidos WHERE token = ?1 AND tipo = 'pelicula'").bind(token).first();
+      if (!e) return json({ error: 'No encontré ese enlace.' }, 404);
+      if (cuerpo.op === 'nombre') {
+        const nombre = String(cuerpo.nombre || '').trim().slice(0, 100);
+        await db.prepare('UPDATE enlaces_compartidos SET nombre = ?1 WHERE token = ?2').bind(nombre, token).run();
+        return json({ ok: true, nombre });
+      }
+      const d = await db.prepare('SELECT substr(dispositivo, 1, 6) AS id_dispositivo, plataforma, navegador, ciudad, region, pais, primera, ultima, aperturas, descargas, prueba_inicio FROM aperturas_compartidas WHERE token = ?1 ORDER BY ultima DESC LIMIT 200').bind(token).all();
+      return json({ dispositivos: d.results.map(x => ({ ...x, prueba_inicio: Number(x.prueba_inicio) || 0 })) });
+    }
     const destino = String(cuerpo.destino || '').trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{0,119}$/.test(destino)) return json({ error: 'La película no es válida.' }, 400);
     if (cuerpo.op === 'crear') {

@@ -1068,7 +1068,17 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 @media(min-width:700px){.sh-hoja{border-radius:24px}}
 .sh-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.sh-cab b{font-size:18px}
 .sh-x{width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;cursor:pointer}
-.sh-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.sh-fila-w{border-top:1px solid rgba(255,255,255,.1)}
+.sh-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0}
+.sh-nom{display:flex;align-items:center;gap:6px;min-width:0}.sh-nom b{min-width:0;overflow-wrap:anywhere}
+.sh-acc{display:flex;align-items:center;gap:8px;flex:none}
+.sh-ic{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}
+.sh-ic svg{width:19px;height:19px}.sh-lapiz{width:28px;height:28px;border:0;background:transparent;color:#c7c7cc}.sh-lapiz svg{width:16px;height:16px}
+.sh-info{width:42px;height:42px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4)}.sh-info svg{width:22px;height:22px}.sh-info.on{background:rgba(10,132,255,.45);border-color:rgba(10,132,255,.8)}
+.sh-ok{background:rgba(48,209,88,.3);border-color:rgba(48,209,88,.6)}
+.sh-inp{min-width:0;flex:1;height:34px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:15px}
+.sh-det{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);font-size:14px;color:#c7c7cc}.sh-det p{margin:0}.sh-dt{font-weight:700;color:#fff;margin-bottom:6px!important}
+.sh-dev{padding:7px 0;border-top:1px solid rgba(255,255,255,.08)}.sh-dev b{display:block;color:#fff;font-size:14px}.sh-dev small{display:block;margin-top:2px;color:#a1a1a6;font-size:12.5px;line-height:1.35}
 .sh-tx{min-width:0}.sh-tx b{display:block;font-size:16px}.sh-tx small{display:block;margin-top:3px;color:#a1a1a6;font-size:13px;line-height:1.35}
 .sh-copiar{flex:none;height:42px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;font:700 15px/1 inherit;font-family:inherit;cursor:pointer;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .sh-copiar.ok{background:rgba(48,209,88,.3);border-color:rgba(48,209,88,.6)}
@@ -6764,15 +6774,55 @@ function avisarOtroDispositivo() {
   const fecha = ms => new Date(Number(ms)).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
   function cerrar() { if (hoja) { hoja.remove(); hoja = null; document.removeEventListener('keydown', tecla); } }
   const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  const ICO_INFO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.01"/></svg>';
+  const ICO_LAPIZ = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+  const cuando = ms => ms ? new Date(Number(ms)).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   function fila(p, x) {
-    const r = document.createElement('div'); r.className = 'sh-fila';
+    const r = document.createElement('div'); r.className = 'sh-fila-w';
+    const f = document.createElement('div'); f.className = 'sh-fila';
     const tx = document.createElement('div'); tx.className = 'sh-tx';
-    const b = document.createElement('b'); b.textContent = (x.limite > 0 ? 'Prueba de ' + Math.round(x.limite / 60) + ' min' : 'Enlace completo');
-    const s = document.createElement('small'); s.textContent = 'Creado ' + fecha(x.creado) + ' · ' + (x.dispositivos ? x.dispositivos + (x.dispositivos === 1 ? ' dispositivo lo abrió' : ' dispositivos lo abrieron') : 'sin aperturas todavía') + (x.nombre && x.nombre !== p.titulo ? ' · ' + x.nombre : '');
-    tx.append(b, s);
+    const top = document.createElement('div'); top.className = 'sh-nom';
+    const b = document.createElement('b'); const tipo = x.limite > 0 ? 'Prueba de ' + Math.round(x.limite / 60) + ' min' : 'Enlace completo';
+    const poner = () => { b.textContent = x.nombre && x.nombre !== p.titulo ? x.nombre : tipo; };
+    poner();
+    const lap = document.createElement('button'); lap.type = 'button'; lap.className = 'sh-ic sh-lapiz'; lap.innerHTML = ICO_LAPIZ; lap.setAttribute('aria-label', 'Cambiar nombre'); lap.title = 'Cambiar nombre';
+    top.append(b, lap);
+    const s = document.createElement('small'); s.textContent = tipo + ' · Creado ' + fecha(x.creado) + ' · ' + (x.dispositivos ? x.dispositivos + (x.dispositivos === 1 ? ' dispositivo' : ' dispositivos') : 'sin aperturas todavía');
+    tx.append(top, s);
+    lap.onclick = () => {                                    // editar el nombre en su lugar
+      const i = document.createElement('input'); i.className = 'sh-inp'; i.maxLength = 100; i.value = x.nombre && x.nombre !== p.titulo ? x.nombre : ''; i.placeholder = 'Nombre o referencia';
+      const g = document.createElement('button'); g.type = 'button'; g.className = 'sh-ic sh-ok'; g.textContent = '✓'; g.setAttribute('aria-label', 'Guardar nombre');
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'sh-ic'; c.textContent = '✕'; c.setAttribute('aria-label', 'Cancelar');
+      top.replaceChildren(i, g, c); i.focus();
+      const volver = () => { top.replaceChildren(b, lap); };
+      c.onclick = volver;
+      const guardar = async () => { g.disabled = true; try { const j = await api('usuario/enlaces_admin', { op: 'nombre', token: x.token, nombre: i.value }); x.nombre = j.nombre; poner(); volver(); } catch (e) { g.disabled = false; i.placeholder = (e && e.message) || 'No se pudo guardar'; } };
+      g.onclick = guardar; i.onkeydown = e => { if (e.key === 'Enter') guardar(); if (e.key === 'Escape') volver(); };
+    };
+    const acc = document.createElement('div'); acc.className = 'sh-acc';
+    const inf = document.createElement('button'); inf.type = 'button'; inf.className = 'sh-ic sh-info'; inf.innerHTML = ICO_INFO; inf.setAttribute('aria-label', 'Ver dispositivos'); inf.title = 'Ver dispositivos';
     const c = document.createElement('button'); c.type = 'button'; c.className = 'sh-copiar'; c.textContent = 'Copiar enlace';
     c.onclick = async () => { await copiar(mensaje(p, enlaceDe(x.token, p))); c.textContent = 'Copiado ✓'; c.classList.add('ok'); setTimeout(() => { c.textContent = 'Copiar enlace'; c.classList.remove('ok'); }, 1800); try { HAPT.tocar('marcado'); } catch (e) {} };
-    r.append(tx, c); return r;
+    acc.append(inf, c); f.append(tx, acc);
+    const det = document.createElement('div'); det.className = 'sh-det'; det.hidden = true;
+    let cargado = false;
+    inf.onclick = async () => {
+      det.hidden = !det.hidden; inf.classList.toggle('on', !det.hidden);
+      if (det.hidden || cargado) return;
+      det.textContent = 'Cargando…';
+      try {
+        const j = await api('usuario/enlaces_admin', { op: 'dispositivos', token: x.token }); cargado = true; det.replaceChildren();
+        if (!j.dispositivos.length) { const m = document.createElement('p'); m.textContent = 'Nadie ha abierto este enlace todavía.'; det.appendChild(m); return; }
+        const t = document.createElement('p'); t.className = 'sh-dt'; t.textContent = j.dispositivos.length + (j.dispositivos.length === 1 ? ' dispositivo' : ' dispositivos'); det.appendChild(t);
+        j.dispositivos.forEach(d => {
+          const ub = [d.ciudad, d.region, d.pais].filter(Boolean).join(', ') || 'Ubicación no disponible', e = document.createElement('div'); e.className = 'sh-dev';
+          const a = document.createElement('b'); a.textContent = [d.plataforma, d.navegador].filter(Boolean).join(' · ') + ' · equipo ' + d.id_dispositivo;
+          const z = document.createElement('small'); z.textContent = ub + ' · ' + d.aperturas + (d.aperturas === 1 ? ' apertura' : ' aperturas') + ' · última ' + cuando(d.ultima) + (d.prueba_inicio ? ' · inició la reproducción ' + cuando(d.prueba_inicio) : '') + (Number(d.descargas) ? ' · ' + d.descargas + ' descarga(s)' : '');
+          e.append(a, z); det.appendChild(e);
+        });
+      } catch (e) { det.textContent = (e && e.message) || 'No se pudieron cargar los dispositivos.'; }
+    };
+    r.append(f, det); return r;
   }
   async function abrir(p) {
     cerrar(); actual = p;
