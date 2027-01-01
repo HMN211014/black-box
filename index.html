@@ -5644,12 +5644,14 @@ const puedeDescargarPelicula = p => {
   if (limiteCorto) return false;
   if (!p || p.tipo === 'serie' || !p.link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus', 'admin'].includes(U.acceso.plan));
-  return plan;
+  const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));   // enlace compartido válido: permite descargar aun sin cuenta
+  return plan || compartido;
 };
 const puedeDescargarEp = (p, link) => {              // capítulos de una serie: mismas reglas que las películas
   if (limiteCorto || !p || !link) return false;
   const plan = !!(U.correo && uVigente() && U.acceso && ['basico', 'plus', 'admin'].includes(U.acceso.plan));
-  return plan;
+  const compartido = !!(tokenCompartido && enlaceCompartidoListo && !enlaceCompartidoRevocado && permiteVistaCompartida(p));   // enlace compartido válido: permite descargar aun sin cuenta
+  return plan || compartido;
 };
 /* Cuenta de administrador: plan «admin» vigente. Solo para mostrar controles; el servidor valida cada acción con esCuentaAdmin. */
 const esAdminCuenta = () => !!(U.correo && uVigente() && U.acceso && U.acceso.plan === 'admin');
