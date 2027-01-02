@@ -1105,6 +1105,14 @@ body.con-q #vista-ped,body.con-q #vista-rec,body.con-q #vista-anio{display:none!
 #pchip{position:absolute;z-index:30;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:700 13px/1 system-ui,sans-serif;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none}
 .pd-vuela{position:fixed;z-index:1300;left:0;top:0;width:64px;aspect-ratio:2/3;border-radius:10px;background:#222 center/cover no-repeat;box-shadow:0 14px 34px rgba(0,0,0,.55);pointer-events:none;will-change:transform,opacity}
 #dock .dk.pulso{animation:dkPulso .9s ease-out 2}
+/* Aro azul que gira alrededor de «Películas» mientras sale el aviso de «1 día de acceso completo»: invita a ver el resto del catálogo */
+@property --aro{syntax:'<angle>';inherits:false;initial-value:0deg}
+#dock .dk.aro-azul::after{content:"";position:absolute;inset:-3px;border-radius:999px;padding:2.5px;pointer-events:none;z-index:2;
+  background:conic-gradient(from var(--aro),rgba(10,132,255,0) 0deg,rgba(10,132,255,.15) 90deg,#0a84ff 250deg,#64d2ff 330deg,rgba(10,132,255,0) 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  filter:drop-shadow(0 0 5px rgba(10,132,255,.85));animation:dkAro 1.6s linear infinite}
+@keyframes dkAro{to{--aro:360deg}}
+@media(prefers-reduced-motion:reduce){#dock .dk.aro-azul::after{animation:none}}
 @keyframes dkPulso{0%{box-shadow:0 0 0 0 rgba(10,132,255,.6)}100%{box-shadow:0 0 0 16px rgba(10,132,255,0)}}
 #aviso-lista .av-mini{flex:none;width:46px;aspect-ratio:2/3;border-radius:8px;background:#222 center/cover no-repeat;box-shadow:0 6px 16px rgba(0,0,0,.45)}
 @media(prefers-reduced-motion:reduce){#dock .dk.pulso{animation:none}}
@@ -6734,6 +6742,7 @@ function avisarOtroDispositivo() {
     if (!caja) return;
     if (actual === 'g') guardar('g');
     clearTimeout(finT);
+    document.querySelectorAll('#dock .dk.aro-azul').forEach(e => e.classList.remove('aro-azul'));
     const c = caja; caja = null; c.classList.remove('on'); setTimeout(() => c.remove(), 300);
     document.removeEventListener('click', fuera, true); window.removeEventListener('resize', colocar);
     if (siguiente !== false && actual === 'g') setTimeout(mostrar, 700);
@@ -6763,6 +6772,7 @@ function avisarOtroDispositivo() {
     caja.innerHTML = actual === 'g'
       ? '<span class="av-e" aria-hidden="true">🍿</span><div><b>¡Gracias por tu compra! 🎉</b><small>Nos da mucho gusto tenerte aquí 💙 Ponte cómodo, prepara las palomitas y disfruta, que todo está listo para ti ✨</small><button type="button" class="av-go">¡Vamos!</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>'
       : '<span class="av-p" aria-hidden="true"></span><div><b>🎁 1 día de acceso completo</b><small></small><button type="button" class="av-go">Ver las películas</button></div><button type="button" class="av-x" aria-label="Cerrar aviso">✕</button>';
+    if (actual === 'p' && b && !centrado) b.classList.add('aro-azul');
     if (actual === 'p') caja.querySelector('small').textContent = 'Hasta el ' + hasta() + ' puedes ver todas las películas y series 🍿 desde Películas. No incluye películas por pedido.';
     caja.style.setProperty('--punto', actual === 'g' ? '#30d158' : '#0a84ff');
     caja.querySelector('.av-go').addEventListener('click', e => { e.stopPropagation(); if (actual === 'g') cerrar(); else { guardar('g'); location.href = location.pathname; } });
