@@ -2636,10 +2636,12 @@ function faltanCapitulos(p, ts) {
   return Object.keys(p.nov || {}).some(k => { const [t, e] = k.split('x').map(Number); return t && !ts.some(x => x.n === t && x.eps >= e); });
 }
 function insigniaSerie() {}                           // ya no se muestra el recuadro de "N temporadas" sobre los pósters (se deja vacía porque otras partes la llaman)
+const NUEVA_CALIDAD_DIAS = 30;                          // la franja verde «Nueva calidad» se quita sola después de este tiempo
+const nuevaCalidad = p => !p.cam && !!p.camQuitado && Date.now() - p.camQuitado < NUEVA_CALIDAD_DIAS * 864e5;
 const crearTarjeta = p => {
   const b = document.createElement('button');
-  b.className = 'card'; b.setAttribute('aria-label', p.titulo + (p.cam ? ' (calidad CAM)' : '') + (!p.cam && p.camQuitado ? ' (nueva calidad)' : '') + (p.imax ? ' (IMAX)' : ''));
-  b.innerHTML = '<span class="t"></span><span class="shine"></span>' + (!p.cam && p.camQuitado ? '<span class="nq" aria-hidden="true">Nueva calidad</span>' : '') + (p.cam ? '<span class="cam" aria-hidden="true">CAM</span>' : '') + (p.imax ? '<span class="imax" aria-hidden="true">IMAX</span>' : '');
+  b.className = 'card'; b.setAttribute('aria-label', p.titulo + (p.cam ? ' (calidad CAM)' : '') + (nuevaCalidad(p) ? ' (nueva calidad)' : '') + (p.imax ? ' (IMAX)' : ''));
+  b.innerHTML = '<span class="t"></span><span class="shine"></span>' + (nuevaCalidad(p) ? '<span class="nq" aria-hidden="true">Nueva calidad</span>' : '') + (p.cam ? '<span class="cam" aria-hidden="true">CAM</span>' : '') + (p.imax ? '<span class="imax" aria-hidden="true">IMAX</span>' : '');
   b.querySelector('.t').textContent = p.titulo;
   poster(p, b);
   b.addEventListener('click', () => abrir(p, b));
