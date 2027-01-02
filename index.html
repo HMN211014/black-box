@@ -5715,10 +5715,17 @@ function pintarAnuncio() {
   window.bbAds.mostrar(w, g).then(ok => { if (tok === anunTok && !ok) { window.bbAds.ocultar(); propios(); } }).catch(() => { if (tok === anunTok) propios(); });
 }
 function uPlan() { if (U.correo) H('gratis-aviso').hidden = true; marcarCandados(); pintarAnuncio(); if (!vistas.ped.hidden) pintarPedidos(); if (detActual && !vistas.det.hidden) pintarDetalle(detActual); }
+let sugerirIntentos = 0;
 function sugerirCuentaGratis() {
-  if (U.correo || U.servicio !== true || tokenCompartido || !pl.hidden || !H('sheet').hidden || !H('planes').hidden || H('acceso').classList.contains('on')) return;
+  const compartido = !!(tokenCompartido || pruebaActiva());      // entró por un enlace compartido: solo se le invita a crear una cuenta (sin mencionar el plan Gratis)
+  if (U.correo || U.servicio !== true || enlaceCompartidoRevocado || !pl.hidden || !H('sheet').hidden || !H('planes').hidden || H('acceso').classList.contains('on')) return;
+  if (compartido && (document.getElementById('aviso-comp') || document.getElementById('aviso-lista') || !H('player').hidden)) { if (++sugerirIntentos < 20) setTimeout(sugerirCuentaGratis, 4000); return; }   // espera a que se cierren los globos de gracias / prueba
   try { if (sessionStorage.getItem('bb-aviso-cuenta')) return; sessionStorage.setItem('bb-aviso-cuenta', '1'); } catch (e) {}
-  H('gratis-aviso').hidden = false;
+  const a = H('gratis-aviso');
+  a.querySelector('h3').textContent = compartido ? 'Crea tu cuenta' : 'Guarda tu progreso';
+  a.querySelector('p').textContent = compartido ? 'Crea una cuenta para guardar tus películas y continuar viéndolas en otros dispositivos.' : 'Disfruta el plan Gratis sin cuenta. Crea una cuenta para sincronizar tus películas y continuar en otros dispositivos.';
+  H('gratis-crear').textContent = compartido ? 'Crear cuenta' : 'Crear cuenta gratis';
+  a.hidden = false;
 }
 H('gratis-aviso-cerrar').onclick = () => { H('gratis-aviso').hidden = true; };
 H('gratis-crear').onclick = () => { H('gratis-aviso').hidden = true; uModo = 'registro'; hoja(uVistaAcceso()); };
