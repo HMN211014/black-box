@@ -24,7 +24,7 @@ h1{font-size:clamp(34px,5vw,56px);font-weight:700;letter-spacing:-.03em}
 header p{color:var(--muted);font-size:17px}
 .hero{position:relative;margin:0 5vw;height:clamp(420px,64vh,660px);border-radius:28px;overflow:hidden;background:transparent;box-shadow:0 30px 80px rgba(0,0,0,.7);isolation:isolate}
 .hero::before{content:"";position:absolute;inset:0;background:var(--img,none) center/cover;z-index:-2;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%)}
-.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%)}
+.hero video{transition:opacity .35s ease;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 44%,rgba(0,0,0,.86) 61%,rgba(0,0,0,.38) 82%,transparent 100%)}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.72) 0,rgba(0,0,0,.48) 20%,rgba(0,0,0,.2) 48%,transparent 76%),linear-gradient(90deg,rgba(0,0,0,.5),transparent 34%,transparent 72%,rgba(0,0,0,.28))}
 .hcopy{position:absolute;left:clamp(22px,4vw,56px);right:clamp(22px,4vw,56px);bottom:clamp(26px,5vw,56px);z-index:1;max-width:620px;transition:opacity .18s,transform .18s}
 .hero.out .hcopy{opacity:0;transform:translateY(8px)}
@@ -2884,6 +2884,39 @@ document.addEventListener('bb-sintexto', e => {        // llegó el póster sin 
   if (typeof cLista !== 'undefined' && cLista && cLista[cIdx] && claveSin(cLista[cIdx]) === k && !vistas.col.hidden) { const bg = heroImg(cLista[cIdx]); H('chero').style.setProperty('--img', url(bg)); }
   if (orden && orden[idx] && claveSin(orden[idx]) === k) { const bg = heroImg(orden[idx]); hero.style.setProperty('--img', url(bg)); H('herowrap').style.setProperty('--img', url(bg)); }
 });
+/* ---------- Avance en el banner (como Netflix) ----------
+   Reproduce sin sonido unos segundos de la propia película, en varios tramos. Solo en películas SIN la etiqueta CAM, y siempre DESPUÉS de los primeros 20 minutos
+   (sin introducción ni créditos finales). No se usa con Drive, listas (m3u8), series, ahorro de datos o red lenta. */
+const AVANCES = true, AVANCE_DESDE = 20 * 60, AVANCE_TRAMO = 3, AVANCE_TRAMOS = 3, AVANCE_FIN = .85;
+let avT = 0, avGen = 0;
+function detenerAvance() { avGen++; clearTimeout(avT); hv.onloadedmetadata = hv.onerror = null; hv.style.opacity = ''; }
+function avanceApto(p) {
+  const url = p && p.link; if (!AVANCES || reduce || !url || p.cam || p.proximamente || p.tipo === 'serie') return '';
+  if (/[{}#]/.test(url) || /\.m3u8|drive\.google\.com|\/d\//i.test(url)) return '';
+  const c = navigator.connection; if (c && (c.saveData || /(^|-)[23]g$/.test(c.effectiveType || ''))) return '';
+  return url;
+}
+function iniciarAvance(p) {
+  detenerAvance();
+  const url = avanceApto(p); if (!url) return false;
+  const gen = avGen; hv.hidden = false; hv.loop = false; hv.muted = true; hv.preload = 'metadata'; hv.style.opacity = '0'; hv.src = url;
+  hv.onerror = () => { if (gen === avGen) { hv.hidden = true; hv.style.opacity = ''; } };
+  hv.onloadedmetadata = () => {
+    if (gen !== avGen) return;
+    const d = hv.duration, ini = Math.max(AVANCE_DESDE, d * .3), fin = d * AVANCE_FIN - AVANCE_TRAMO;
+    if (!isFinite(d) || fin - ini < AVANCE_TRAMO * AVANCE_TRAMOS) { hv.hidden = true; hv.style.opacity = ''; return; }    // muy corta: sin avance
+    const pts = Array.from({ length: AVANCE_TRAMOS }, (_, k) => ini + (fin - ini) * k / (AVANCE_TRAMOS - 1));
+    let k = 0;
+    const paso = () => {
+      if (gen !== avGen) return;
+      if (document.hidden || !pl.hidden || dlg.open || vistas.inicio.hidden) { hv.pause(); avT = setTimeout(paso, 1500); return; }
+      hv.currentTime = pts[k]; hv.play().then(() => { if (gen === avGen) hv.style.opacity = '1'; }).catch(() => { if (gen === avGen) { hv.hidden = true; hv.style.opacity = ''; } });
+      avT = setTimeout(() => { hv.style.opacity = '0'; avT = setTimeout(() => { k = (k + 1) % pts.length; paso(); }, 350); }, AVANCE_TRAMO * 1000);
+    };
+    paso();
+  };
+  return true;
+}
 const ICN = { star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg>' };
 function metaHero(p, el) {
   el.replaceChildren();
@@ -3251,8 +3284,9 @@ function mostrar(i) {
     H('hd').textContent = p.descripcion;
     H('hlt').textContent = etiquetaPlay(p); H('hl').disabled = !p.link; H('hl').onclick = () => reproducir(p);
     H('hi').onclick = () => abrir(p, hero);
+    detenerAvance();
     if (p.trailer && !reduce) { hv.src = p.trailer; hv.hidden = false; hv.play().catch(() => { hv.hidden = true; }); }
-    else { hv.hidden = true; hv.removeAttribute('src'); hv.load(); }
+    else if (!iniciarAvance(p)) { hv.hidden = true; hv.removeAttribute('src'); hv.load(); }
     [...H('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
     hero.classList.remove('out');
   }, reduce ? 0 : 170);
