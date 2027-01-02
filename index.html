@@ -2885,11 +2885,11 @@ document.addEventListener('bb-sintexto', e => {        // llegó el póster sin 
   if (orden && orden[idx] && claveSin(orden[idx]) === k) { const bg = heroImg(orden[idx]); hero.style.setProperty('--img', url(bg)); H('herowrap').style.setProperty('--img', url(bg)); }
 });
 /* ---------- Avance en el banner (como Netflix) ----------
-   Reproduce sin sonido unos segundos de la propia película, en varios tramos. Solo en películas SIN la etiqueta CAM, y siempre DESPUÉS de los primeros 20 minutos
+   Reproduce sin sonido 40 segundos seguidos de la propia película (el banner espera a que termine para cambiar). Solo en películas SIN la etiqueta CAM, y siempre DESPUÉS de los primeros 20 minutos
    (sin introducción ni créditos finales). No se usa con Drive, listas (m3u8), series, ahorro de datos o red lenta. */
-const AVANCES = true, AVANCE_DESDE = 20 * 60, AVANCE_TRAMO = 3, AVANCE_TRAMOS = 3, AVANCE_FIN = .85;
-let avT = 0, avGen = 0;
-function detenerAvance() { avGen++; clearTimeout(avT); hv.onloadedmetadata = hv.onerror = null; hv.style.opacity = ''; }
+const AVANCES = true, AVANCE_DESDE = 20 * 60, AVANCE_TRAMO = 40, AVANCE_FIN = .85;      // un solo tramo seguido de 40 s
+let avT = 0, avGen = 0, avActivo = false;   // avActivo: el avance está sonando; el banner espera a que termine para pasar al siguiente título
+function detenerAvance() { avActivo = false; avGen++; clearTimeout(avT); hv.onloadedmetadata = hv.onerror = null; hv.style.opacity = ''; }
 function avanceApto(p) {
   const url = p && p.link; if (!AVANCES || reduce || !url || p.cam || p.proximamente || p.tipo === 'serie') return '';
   if (/[{}#]/.test(url) || /\.m3u8|drive\.google\.com|\/d\//i.test(url)) return '';
@@ -2904,14 +2904,14 @@ function iniciarAvance(p) {
   hv.onloadedmetadata = () => {
     if (gen !== avGen) return;
     const d = hv.duration, ini = Math.max(AVANCE_DESDE, d * .3), fin = d * AVANCE_FIN - AVANCE_TRAMO;
-    if (!isFinite(d) || fin - ini < AVANCE_TRAMO * AVANCE_TRAMOS) { hv.hidden = true; hv.style.opacity = ''; return; }    // muy corta: sin avance
-    const pts = Array.from({ length: AVANCE_TRAMOS }, (_, k) => ini + (fin - ini) * k / (AVANCE_TRAMOS - 1));
-    let k = 0;
+    if (!isFinite(d) || fin - ini < 5) { hv.hidden = true; hv.style.opacity = ''; return; }    // muy corta: sin avance
+    const punto = ini + (fin - ini) * .4;
     const paso = () => {
       if (gen !== avGen) return;
       if (document.hidden || !pl.hidden || dlg.open || vistas.inicio.hidden) { hv.pause(); avT = setTimeout(paso, 1500); return; }
-      hv.currentTime = pts[k]; hv.play().then(() => { if (gen === avGen) hv.style.opacity = '1'; }).catch(() => { if (gen === avGen) { hv.hidden = true; hv.style.opacity = ''; } });
-      avT = setTimeout(() => { hv.style.opacity = '0'; avT = setTimeout(() => { k = (k + 1) % pts.length; paso(); }, 350); }, AVANCE_TRAMO * 1000);
+      hv.currentTime = punto; avActivo = true;
+      hv.play().then(() => { if (gen === avGen) hv.style.opacity = '1'; }).catch(() => { if (gen === avGen) { avActivo = false; hv.hidden = true; hv.style.opacity = ''; } });
+      avT = setTimeout(() => { hv.style.opacity = '0'; avT = setTimeout(() => { if (gen !== avGen) return; avActivo = false; hv.pause(); hv.hidden = true; }, 400); }, AVANCE_TRAMO * 1000);
     };
     paso();
   };
@@ -3294,7 +3294,7 @@ function mostrar(i) {
 function auto() {
   clearInterval(timer);
   if (reduce || orden.length < 2) return;
-  timer = setInterval(() => { if (!dlg.open && pl.hidden && !document.hidden && !vistas.inicio.hidden && !document.body.classList.contains('con-q') && !hero.classList.contains('arr')) mostrar((idx + 1) % orden.length); }, 9000);
+  timer = setInterval(() => { if (!dlg.open && pl.hidden && !document.hidden && !vistas.inicio.hidden && !document.body.classList.contains('con-q') && !hero.classList.contains('arr') && !avActivo) mostrar((idx + 1) % orden.length); }, 9000);
 }
 /* Deslizar el banner: con el dedo o arrastrando con el mouse. Izquierda = siguiente, derecha = anterior. */
 (function () {
