@@ -294,6 +294,7 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <button type="button" data-g="comentarios">Comentarios</button>
     <button type="button" data-g="biblioteca">Biblioteca</button>
     <button type="button" data-g="compartir">Enlaces compartidos</button>
+    <button type="button" data-g="simulador">Simulador de usuario nuevo</button>
     <button type="button" data-g="banner">Banner principal</button>
     <button type="button" data-g="collage">Collage</button>
     <button type="button" data-g="pedidos">Pedidos</button>
@@ -479,6 +480,20 @@ body:not(.h) .nav button.on{background:#fff;color:#000}
     <div id="x-lista"></div>
   </div>
 
+  <div class="c w" data-g="simulador" id="sim-card">
+    <h2>Simulador de usuario nuevo</h2>
+    <p class="s">Mira la app <b>como la ve alguien que entra por primera vez</b>, sin tocar tu sesión ni tu navegador: cada simulación empieza de cero (sin cuenta, sin avisos vistos, sin prueba iniciada). Los enlaces que necesita se crean con el nombre <b>«Simulador · …»</b> y se reutilizan; las aperturas quedan registradas en ellos y puedes revocarlos en «Enlaces compartidos».</p>
+    <div class="f">
+      <label>Escenario<select id="sim-esc"><option value="libre">Visitante sin enlace (plan Gratis)</option><option value="completo">Enlace compartido de una película (día de acceso completo)</option><option value="prueba">Enlace de prueba corta de una película</option><option value="catalogo">Enlace del catálogo</option></select></label>
+      <label id="sim-peli-l">Película<input id="sim-peli" list="sim-lista" placeholder="Escribe el título" autocomplete="off"></label>
+      <label id="sim-min-l" hidden>Minutos de prueba<input id="sim-min" type="number" min="1" max="60" value="5"></label>
+      <label>Pantalla<select id="sim-disp"><option value="390x780">Teléfono</option><option value="768x900">Tablet</option><option value="1100x700">Computadora</option></select></label>
+    </div>
+    <datalist id="sim-lista"></datalist>
+    <div class="row" style="margin-top:10px"><button id="sim-ir" type="button">Empezar simulación</button><button class="g" id="sim-otra" type="button">Abrir en otra pestaña</button></div>
+    <p class="s" id="sim-msg" style="margin-top:8px" hidden></p>
+    <div id="sim-marco" style="margin-top:12px;overflow:auto;text-align:center" hidden><iframe id="sim-frame" name="bbsim" title="Simulación de usuario nuevo" style="border:1px solid #333;border-radius:22px;background:#000;max-width:100%"></iframe></div>
+  </div>
   <div class="c w" data-g="compartir" id="share-card">
     <h2>Enlaces compartidos</h2>
     <p class="s">Comparte una película, una serie o una colección. Cada enlace crea un acceso individual que permite ver solo ese contenido sin iniciar sesión. Asigna un nombre predeterminado antes de compartir o edítalo después en «Accesos y dispositivos».</p>
@@ -4548,6 +4563,62 @@ $('cg-download').onclick = () => con($('cg-download'), 'cg-m', async () => {
     const csv = [cab, ...ultimos.map(x => [x.correo, x.estado === 'ok' ? x.clave : '', x.plan, x.dias, x.peliculas.join('; '), x.estado].map(q).join(','))].join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = 'usuarios-creados.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+})();
+
+/* Simulador de usuario nuevo: abre la app con ?bb-sim=1 (almacenamiento aparte, vacío) en un marco del tamaño elegido. */
+(function () {
+  const e = id => document.getElementById(id);
+  const esc = e('sim-esc'), peli = e('sim-peli'), msg = e('sim-msg');
+  let urlActual = '', listo = false;
+  const aviso = t => { msg.textContent = t || ''; msg.hidden = !t; };
+  const ajustar = () => { esc.value === 'libre' || esc.value === 'catalogo' ? (e('sim-peli-l').hidden = true) : (e('sim-peli-l').hidden = false); e('sim-min-l').hidden = esc.value !== 'prueba'; };
+  esc.addEventListener('change', ajustar); ajustar();
+  async function lista() {
+    if (listo) return; listo = true;
+    try {
+      await dIndice(); try { await dPanel(); } catch (x) {}
+      const vistos = new Set();
+      e('sim-lista').replaceChildren(...dTodos().filter(x => x.tipo === 'pelicula' && x.titulo && !vistos.has(x.titulo) && vistos.add(x.titulo)).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')).map(x => { const o = document.createElement('option'); o.value = x.titulo; return o; }));
+    } catch (x) { listo = false; }
+  }
+  document.querySelector('button[data-g="simulador"]').addEventListener('click', lista);
+  async function enlace(tipo, titulo, minutos) {
+    const nombre = 'Simulador · ' + titulo + (minutos ? ' · ' + minutos + ' min' : '');
+    const destino = tipo === 'catalogo' ? 'todos' : shareSlug(titulo), limite = minutos ? minutos * 60 : 0;
+    let tk = '';
+    if (tipo === 'catalogo') { tk = (await admin({ op: 'enlace_catalogo' })).token; }
+    else {
+      const j = await admin({ op: 'enlaces_compartidos' });
+      const x = (j.items || []).find(i => !i.revocado && i.nombre === nombre && i.destino === destino && Number(i.limite || 0) === limite);
+      tk = x ? x.token : (await admin({ op: 'crear_enlace_compartido', tipo: 'pelicula', destino, titulo, nombre, ...(minutos ? { prueba_min: minutos } : {}) })).token;
+    }
+    const u = new URL('index.html', location.href); u.searchParams.set('bb-sim', '1'); u.searchParams.set('bb-share', tk); u.hash = tipo === 'catalogo' ? '/catalogo' : '/p/' + encodeURIComponent(destino);
+    return u.href;
+  }
+  async function preparar() {
+    const v = esc.value, titulo = peli.value.trim();
+    if (v === 'libre') { const u = new URL('index.html', location.href); u.searchParams.set('bb-sim', '1'); return u.href; }
+    if (v === 'catalogo') return enlace('catalogo', 'Catálogo');
+    if (!titulo) throw new Error('Escribe o elige una película.');
+    const ok = dTodos().some(x => x.tipo === 'pelicula' && x.titulo === titulo);
+    if (!ok && listo) throw new Error('No encontré esa película en la biblioteca: elige una de la lista.');
+    return enlace('pelicula', titulo, v === 'prueba' ? Math.max(1, Math.min(60, Math.floor(Number(e('sim-min').value)) || 5)) : 0);
+  }
+  const limpiar = () => { try { Object.keys(sessionStorage).filter(k => k.indexOf('bbsim:') === 0).forEach(k => sessionStorage.removeItem(k)); } catch (x) {} };
+  e('sim-ir').addEventListener('click', async () => {
+    const b = e('sim-ir'); b.disabled = true; aviso('Preparando…');
+    try {
+      urlActual = await preparar(); limpiar();
+      const [w, h] = e('sim-disp').value.split('x'), f = e('sim-frame');
+      f.style.width = w + 'px'; f.style.height = h + 'px'; e('sim-marco').hidden = false;
+      f.name = 'bbsim'; f.src = 'about:blank'; setTimeout(() => { f.src = urlActual; }, 50);
+      aviso('Simulación iniciada desde cero. Pulsa «Empezar simulación» otra vez para entrar como un usuario nuevo de nuevo.');
+    } catch (x) { aviso(x.message || 'No se pudo iniciar la simulación.'); }
+    finally { b.disabled = false; }
+  });
+  e('sim-otra').addEventListener('click', async () => {
+    try { const u = urlActual || await preparar(); window.open(u, 'bbsim-' + Date.now()); } catch (x) { aviso(x.message || 'No se pudo abrir.'); }
+  });
 })();
 </script>
 <script src="/teclado.js"></script>
