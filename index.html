@@ -6290,7 +6290,12 @@ function abrirMenuPerfil() {
   const ic = el('span', 'pm-ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.5" r="3.2"/><path d="M5.8 18.6c1.4-2.4 3.7-3.6 6.2-3.6s4.8 1.2 6.2 3.6"/></svg>';
   aj.append(ic, el('span', 'pm-n', 'Ajustes del perfil')); aj.onclick = () => { cerrarMenuPerfil(); abrirAjustes(); };
   const descargas = el('button', 'pm-fila'); descargas.type = 'button'; const icDescargas = el('span', 'pm-ic'); icDescargas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></svg>';
-  descargas.append(icDescargas, el('span', 'pm-n', 'Descargas')); descargas.onclick = () => { cerrarMenuPerfil(); if (!U.correo || !uVigente() || !['basico', 'plus'].includes(U.acceso?.plan)) mostrarDescargaBasica(); else irA('descarga'); };
+  descargas.append(icDescargas, el('span', 'pm-n', 'Descargas')); descargas.onclick = () => { cerrarMenuPerfil(); if (!U.correo || !uVigente() || !['basico', 'plus', 'admin'].includes(U.acceso?.plan)) mostrarDescargaBasica(); else irA('descarga'); };
+  if (esAdminCuenta()) {
+    const est = el('button', 'pm-fila'); est.type = 'button'; const icEst = el('span', 'pm-ic'); icEst.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z"/></svg>';
+    est.append(icEst, el('span', 'pm-n', 'Estrenos')); est.onclick = () => { cerrarMenuPerfil(); irA('estrenos'); };
+    m.append(est);
+  }
   m.append(descargas);
   m.append(aj); ov.append(m); document.body.append(ov);
   const r = H('ajustes').getBoundingClientRect(), abajo = r.top > innerHeight / 2;           // debajo del botón (arriba a la derecha) o encima si el botón está abajo
